@@ -1,7 +1,7 @@
 import { db } from './db'
 import { categoriaPorClave } from './acciones'
 import { COLORES } from './semilla'
-import type { Activo, Apartado, Concepto, Objetivo } from './types'
+import type { Activo, Apartado, Concepto, CuentaId, Objetivo, Tipo } from './types'
 import { hoy } from '../lib/dates'
 
 // ─────────────────────────── Cálculos ───────────────────────────
@@ -37,23 +37,34 @@ export function agruparPorHucha(aps: Apartado[]) {
 }
 
 export interface Reservas {
-  /** Apartado en DOME: hucha de impuestos + objetivos de DOME */
+  /** Apartado en DOME: hucha de impuestos + objetivos e inversiones de DOME */
   dome: number
-  /** Apartado en Personal: objetivos de Personal + inversiones */
+  /** Apartado en Personal: objetivos e inversiones de Personal */
   personal: number
-  /** "Ya invertido antes de empezar": suma al saldo de Personal */
+  /** "Ya invertido antes de empezar": suma al saldo de su cuenta */
   previoPersonal: number
+  previoDome: number
 }
 
 /** Lo apartado en huchas hasta hoy, por cuenta. Una hucha nunca resta en negativo. */
-export function calcularReservas(aps: Apartado[], objetivos: Pick<Objetivo, 'id' | 'cuenta'>[] = [], h = hoy()): Reservas {
-  const r: Reservas = { dome: 0, personal: 0, previoPersonal: 0 }
-  const cuentaObj = new Map(objetivos.map((o) => [huchaObjetivo(o.id), o.cuenta]))
+export function calcularReservas(
+  aps: Apartado[],
+  objetivos: Pick<Objetivo, 'id' | 'cuenta'>[] = [],
+  activos: Pick<Activo, 'id' | 'cuenta'>[] = [],
+  h = hoy(),
+): Reservas {
+  const r: Reservas = { dome: 0, personal: 0, previoPersonal: 0, previoDome: 0 }
+  const cuentaDe = new Map<string, CuentaId>([
+    [HUCHA_IMPUESTOS, 'dome'],
+    ...objetivos.map((o) => [huchaObjetivo(o.id), o.cuenta] as const),
+    ...activos.map((a) => [huchaActivo(a.id), a.cuenta] as const),
+  ])
   for (const [hucha, lista] of agruparPorHucha(aps.filter((a) => a.fecha <= h))) {
     const s = Math.max(0, saldoHucha(lista))
-    if (hucha === HUCHA_IMPUESTOS || cuentaObj.get(hucha) === 'dome') r.dome += s
+    const dome = cuentaDe.get(hucha) === 'dome'
+    if (dome) r.dome += s
     else r.personal += s
-    for (const a of lista) if (a.tipo === 'previo') r.previoPersonal += a.importe
+    for (const a of lista) if (a.tipo === 'previo') dome ? (r.previoDome += a.importe) : (r.previoPersonal += a.importe)
   }
   return r
 }
@@ -95,13 +106,17 @@ export async function venderInversion(activo: string, recibido: number, ganancia
   const idM = `venta-${idA}`
   await db.transaction('rw', db.apartados, db.movimientos, db.categorias, db.activos, async () => {
     const ahora = Date.now()
-    const nombre = (await db.activos.get(activo))?.nombre ?? 'Inversión'
+    const act = await db.activos.get(activo)
+    const nombre = act?.nombre ?? 'Inversión'
+    const cuenta = act?.cuenta ?? 'personal'
     let movimiento: string | undefined
     if (ganancia !== 0) {
       const esGanancia = ganancia > 0
-      const cat = esGanancia ? await categoriaPorClave('personal', 'ingreso', 'inversiones') : await categoriaPerdidas()
+      const cat = esGanancia
+        ? await categoriaAsegurada(cuenta, 'ingreso', 'inversiones', 'Inversiones', COLORES.verde)
+        : await categoriaAsegurada(cuenta, 'gasto', 'perdidas-inversion', 'Pérdidas inversión', COLORES.gris)
       await db.movimientos.add({
-        id: idM, cuenta: 'personal', tipo: esGanancia ? 'ingreso' : 'gasto', importe: Math.abs(ganancia),
+        id: idM, cuenta, tipo: esGanancia ? 'ingreso' : 'gasto', importe: Math.abs(ganancia),
         categoria: cat?.id ?? '', fecha, nota: `Venta ${nombre}${esGanancia ? '' : ' (pérdida)'}`, apartado: idA, creado: ahora, editado: ahora,
       })
       movimiento = idM
@@ -113,14 +128,17 @@ export async function venderInversion(activo: string, recibido: number, ganancia
   })
 }
 
-/** Categoría de gasto para pérdidas de inversión (se crea la primera vez que hace falta). */
-async function categoriaPerdidas() {
-  const cats = await db.categorias.where('[cuenta+tipo]').equals(['personal', 'gasto']).toArray()
-  const existe = cats.find((c) => c.clave === 'perdidas-inversion')
+/**
+ * Categoría de las ventas ("Inversiones" o "Pérdidas inversión") en la cuenta del activo.
+ * Se crea la primera vez que hace falta (DOME no la trae de serie).
+ */
+async function categoriaAsegurada(cuenta: CuentaId, tipo: Tipo, clave: string, nombre: string, color: string) {
+  const cats = await db.categorias.where('[cuenta+tipo]').equals([cuenta, tipo]).toArray()
+  const existe = cats.find((c) => c.clave === clave)
   if (existe) return existe
   const nueva = {
-    id: nuevoId(), cuenta: 'personal' as const, tipo: 'gasto' as const, nombre: 'Pérdidas inversión',
-    icono: 'grafica', color: COLORES.gris, orden: Math.max(-1, ...cats.map((c) => c.orden)) + 1, clave: 'perdidas-inversion',
+    id: nuevoId(), cuenta, tipo, nombre, icono: 'grafica', color,
+    orden: Math.max(-1, ...cats.map((c) => c.orden)) + 1, clave,
   }
   await db.categorias.add(nueva)
   return nueva
@@ -157,12 +175,15 @@ export async function borrarObjetivo(id: string) {
 
 // Activos de inversión
 
-export async function guardarActivo(a: Pick<Activo, 'nombre' | 'icono' | 'color'> & { id?: string }, previo?: { importe: number; fecha: string }) {
+export async function guardarActivo(a: Pick<Activo, 'cuenta' | 'nombre' | 'icono' | 'color'> & { id?: string }, previo?: { importe: number; fecha: string }) {
   const actual = a.id ? await db.activos.get(a.id) : undefined
   const id = actual?.id ?? nuevoId()
   await db.transaction('rw', db.activos, db.apartados, async () => {
     const orden = actual?.orden ?? (await db.activos.count())
-    await db.activos.put({ id, nombre: a.nombre.trim(), icono: a.icono, color: a.color, orden, creado: actual?.creado ?? Date.now() })
+    // Igual que en los objetivos: la cuenta solo cambia con la inversión a 0 €
+    const vacio = !actual || saldoHucha(await db.apartados.where('hucha').equals(huchaActivo(id)).toArray()) === 0
+    const cuenta = vacio ? a.cuenta : actual.cuenta
+    await db.activos.put({ id, cuenta, nombre: a.nombre.trim(), icono: a.icono, color: a.color, orden, creado: actual?.creado ?? Date.now() })
     if (previo) {
       const hucha = huchaActivo(id)
       const existente = (await db.apartados.where('hucha').equals(hucha).toArray()).find((x) => x.tipo === 'previo')

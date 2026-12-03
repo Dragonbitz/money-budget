@@ -33,7 +33,7 @@ const CONCEPTOS: { id: Concepto; nombre: string }[] = [
   { id: 'IVA', nombre: 'IVA' }, { id: 'IRPF', nombre: 'IRPF' }, { id: 'Otro', nombre: 'Otro' },
 ]
 
-/** Pestaña Huchas: impuestos (DOME), objetivos de ahorro (Personal o DOME) e inversiones (Personal). */
+/** Pestaña Huchas: impuestos (DOME), objetivos de ahorro e inversiones (de Personal o de DOME). */
 export function Huchas({ objetivos, activos, apartados }: Props) {
   const [hoja, setHoja] = useState<Hoja | null>(null)
   const [detalle, setDetalle] = useState<string | null>(null)
@@ -49,7 +49,9 @@ export function Huchas({ objetivos, activos, apartados }: Props) {
     lista(HUCHA_IMPUESTOS).filter((a) => a.tipo === 'pago' && a.concepto === c && a.fecha.startsWith(anio)).reduce((s, a) => s + a.importe, 0)
   const totalObjetivos = (c: CuentaId) => objetivos.filter((o) => o.cuenta === c).reduce((s, o) => s + Math.max(0, saldo(huchaObjetivo(o.id))), 0)
   const nombreCuenta = (c: CuentaId) => (c === 'dome' ? 'DOME' : 'Personal')
-  const totalInvertido = activos.reduce((s, a) => s + Math.max(0, saldo(huchaActivo(a.id))), 0)
+  const invertidoEn = (c: CuentaId) => activos.filter((a) => a.cuenta === c).reduce((s, a) => s + Math.max(0, saldo(huchaActivo(a.id))), 0)
+  const totalInvertido = invertidoEn('personal') + invertidoEn('dome')
+  const invEnDome = activos.some((a) => a.cuenta === 'dome')
   const gananciaRealizada = (aps: Apartado[]) => aps.filter((a) => a.tipo === 'venta').reduce((s, a) => s + (a.ganancia ?? 0), 0)
   const gananciaTotal = activos.reduce((s, a) => s + gananciaRealizada(lista(huchaActivo(a.id))), 0)
 
@@ -108,7 +110,7 @@ export function Huchas({ objetivos, activos, apartados }: Props) {
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-2">
                     <span className="truncate text-[16px] font-semibold">{o.nombre}</span>
-                    <span className="shrink-0 rounded-full bg-elevado px-2 py-0.5 text-[11px] font-semibold text-suave">{nombreCuenta(o.cuenta)}</span>
+                    <EtiquetaCuenta cuenta={o.cuenta} />
                   </span>
                   <span className="num block text-[13px] text-suave">{eur(s)} de {eur(o.meta, { decimals: false })}</span>
                 </span>
@@ -126,10 +128,15 @@ export function Huchas({ objetivos, activos, apartados }: Props) {
       </button>
 
       {/* ───── Inversiones ───── */}
-      <Titulo>Inversiones · Personal</Titulo>
+      <Titulo>Inversiones</Titulo>
       <section className="rounded-3xl bg-tarjeta p-5">
         <p className="text-[13px] text-suave">Aportado (lo que has puesto tú)</p>
         <p className="num font-display text-[28px] font-bold leading-tight">{eur(totalInvertido)}</p>
+        {invEnDome && (
+          <p className="num text-[13px] text-suave">
+            Personal <b className="text-texto">{eur(invertidoEn('personal'))}</b> · DOME <b className="text-texto">{eur(invertidoEn('dome'))}</b>
+          </p>
+        )}
         {gananciaTotal !== 0 && (
           <p className={`num mt-1 text-[13px] ${gananciaTotal > 0 ? 'text-ingreso' : 'text-gasto'}`}>
             {gananciaTotal > 0 ? 'Ganancias' : 'Pérdidas'} en ventas: {eur(gananciaTotal, { sign: true })}
@@ -155,7 +162,10 @@ export function Huchas({ objetivos, activos, apartados }: Props) {
               <button key={a.id} type="button" onClick={() => setDetalle(huchaActivo(a.id))} className="pulsable flex w-full items-center gap-3 px-4 py-3 text-left active:bg-elevado">
                 <IconoCategoria icono={a.icono} color={a.color} />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[15px] font-medium">{a.nombre}</span>
+                  <span className="flex items-center gap-2">
+                    <span className="truncate text-[15px] font-medium">{a.nombre}</span>
+                    <EtiquetaCuenta cuenta={a.cuenta} />
+                  </span>
                   <span className="block text-[13px] text-suave">{n} {n === 1 ? 'aportación' : 'aportaciones'}{previo && ' + previo'}</span>
                 </span>
                 <span className="num text-[15px] font-semibold">{eur(Math.max(0, saldoHucha(aps)))}</span>
@@ -258,7 +268,7 @@ export function Huchas({ objetivos, activos, apartados }: Props) {
       })()}
       {hoja?.k === 'aporteInv' && (
         <HojaCantidad titulo="Aportar a inversión" color="verde" listo={!!activoElegido}
-          subtitulo="Lo que pagaste en euros (sale de tu disponible de Personal)"
+          subtitulo={`Lo que pagaste en euros (sale de tu disponible de ${nombreCuenta(activos.find((a) => a.id === activoElegido)?.cuenta ?? 'personal')})`}
           extra={<Chips valor={activoElegido} opciones={activos.map((a) => ({ id: a.id, nombre: a.nombre, color: a.color }))} onChange={setActivoElegido} />}
           onGuardar={(i, f, n) => apartar(huchaActivo(activoElegido), 'aporte', i, f, n)} onCerrar={() => setHoja(null)} />
       )}
@@ -267,6 +277,10 @@ export function Huchas({ objetivos, activos, apartados }: Props) {
       {hoja?.k === 'editAct' && <EditorActivo activo={hoja.act} apartados={apartados} onCerrar={(borrado) => { setHoja(null); if (borrado) setDetalle(null) }} />}
     </div>
   )
+}
+
+function EtiquetaCuenta({ cuenta }: { cuenta: CuentaId }) {
+  return <span className="shrink-0 rounded-full bg-elevado px-2 py-0.5 text-[11px] font-semibold text-suave">{cuenta === 'dome' ? 'DOME' : 'Personal'}</span>
 }
 
 function BotonEditar({ onClick }: { onClick: () => void }) {

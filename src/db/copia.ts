@@ -5,7 +5,7 @@ import { hoy } from '../lib/dates'
 // Es como fotocopiar la libreta entera.
 
 const APP = 'money-budget'
-const VERSION = 4
+const VERSION = 5
 
 export async function crearCopia(): Promise<File> {
   const datos = {
@@ -83,6 +83,8 @@ export async function leerCopia(archivo: File): Promise<{ info: InfoCopia; datos
   datos.apartados ??= []
   // …ni cuenta en los objetivos (versión 3): eran todos de Personal
   for (const o of datos.objetivos) o.cuenta ??= 'personal'
+  // …ni en los activos (versión 4)
+  for (const a of datos.activos) a.cuenta ??= 'personal'
   return {
     datos,
     info: { exportado: datos.exportado, movimientos: datos.movimientos.length, categorias: datos.categorias.length },

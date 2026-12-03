@@ -94,6 +94,8 @@ export interface Objetivo {
 /** Activo en el que inviertes (Bitcoin, una acción…) */
 export interface Activo {
   id: string
+  /** Cuenta con la que inviertes (de ella salen las aportaciones y a ella vuelven las ventas) */
+  cuenta: CuentaId
   nombre: string
   icono: string
   color: string

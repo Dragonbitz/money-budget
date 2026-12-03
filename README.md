@@ -95,16 +95,17 @@ Stack: Vite + React + TypeScript + Tailwind, `vite-plugin-pwa` (service worker) 
 - **Disponible** = saldo − lo apartado en huchas (objetivos, impuestos, inversiones).
 - **Apartar / aportar** a una hucha baja el disponible pero no el saldo. **Sacar** de un
   objetivo lo devuelve al disponible.
-- Cada **objetivo de ahorro** es de una cuenta (Personal o DOME): aportar baja el disponible de
-  esa cuenta. La cuenta solo se puede cambiar con el objetivo a 0 €, para que el dinero no
-  cambie de cuenta sin un movimiento que lo explique. Los objetivos creados antes de esta
-  opción pasaron a Personal.
+- Cada **objetivo de ahorro** y cada **inversión** es de una cuenta (Personal o DOME): aportar
+  baja el disponible de esa cuenta y las ventas vuelven a ella. La cuenta solo se puede cambiar
+  con la hucha a 0 €, para que el dinero no cambie de cuenta sin un movimiento que lo explique.
+  Los objetivos e inversiones creados antes de esta opción pasaron a Personal.
 - **Pagado a Hacienda** baja la hucha y crea el gasto "Impuestos" en DOME: el saldo baja y el
   disponible no cambia. Si pagas más de lo apartado, la diferencia sale del disponible.
-- **Ya invertido antes de empezar** suma al saldo de Personal y a la hucha del activo (no toca
+- **Ya invertido antes de empezar** suma al saldo de la cuenta del activo y a su hucha (no toca
   el disponible).
 - **Venta**: sale de la hucha lo que pusiste (recibido − ganancia), la ganancia entra como
-  ingreso "Inversiones" (o la pérdida como gasto "Pérdidas inversión"). El disponible sube en
+  ingreso "Inversiones" (o la pérdida como gasto "Pérdidas inversión") en la cuenta del activo;
+  si esa categoría no existe (DOME no la trae), se crea sola. El disponible sube en
   lo recibido. Borrar ese ingreso/gasto desde Movimientos borra también la venta.
 - El **saldo inicial** suma al saldo pero no cuenta como ingreso del mes.
 - En el total conjunto, el **salario del estudio** (transferencia) no cuenta doble.
@@ -128,8 +129,8 @@ Stack: Vite + React + TypeScript + Tailwind, `vite-plugin-pwa` (service worker) 
 - Cuentas: **Personal** y **DOME**, con categorías propias para cada una. **Suscripciones**
   existe en las dos: en Personal para ocio (Netflix, Spotify…) y en DOME para apps de trabajo
   (Claude, Adobe…).
-- **Objetivos por cuenta**: al crear un objetivo se elige si el dinero sale de Personal o de
-  DOME (por ejemplo, una máquina nueva para el estudio).
+- **Objetivos e inversiones por cuenta**: al crearlos se elige si el dinero sale de Personal o
+  de DOME (por ejemplo, una máquina nueva o una inversión del estudio).
 - **Empezar de cero**: no se importa el historial de la app anterior. Cada cuenta arranca con
   su saldo inicial real del banco. Las inversiones ya hechas se añadirán en la fase 3 como
   "ya invertido antes de empezar".

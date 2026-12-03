@@ -28,9 +28,10 @@ export function resumenCuenta(movs: Movimiento[], cuenta: CuentaId | 'todas', me
       else gastosMes += m.importe
     }
   }
-  const r = res ?? { dome: 0, personal: 0, previoPersonal: 0 }
-  // Lo invertido antes de empezar también es tuyo: suma al saldo de Personal (y está en su hucha)
+  const r = res ?? { dome: 0, personal: 0, previoPersonal: 0, previoDome: 0 }
+  // Lo invertido antes de empezar también es tuyo: suma al saldo de su cuenta (y está en su hucha)
   if (cuenta !== 'dome') saldo += r.previoPersonal
+  if (cuenta !== 'personal') saldo += r.previoDome
   const apartado = cuenta === 'dome' ? r.dome : cuenta === 'personal' ? r.personal : r.dome + r.personal
   return { ingresosMes, gastosMes, saldo, disponible: saldo - apartado, apartado }
 }

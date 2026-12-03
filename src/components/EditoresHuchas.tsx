@@ -21,6 +21,17 @@ function BotonesPie({ puedeBorrar, valido, onBorrar, onGuardar }: { puedeBorrar:
   )
 }
 
+/** Elegir Personal o DOME; si la hucha tiene dinero, solo se muestra (y se explica por qué). */
+function SelectorCuenta({ vacio, valor, onChange, aviso }: { vacio: boolean; valor: CuentaId; onChange: (c: CuentaId) => void; aviso: string }) {
+  if (vacio) return <Segmentos valor={valor} opciones={[{ id: 'personal', nombre: 'Personal' }, { id: 'dome', nombre: 'DOME' }]} onChange={onChange} />
+  return (
+    <p className="rounded-2xl bg-tarjeta px-4 py-3 text-[14px] leading-snug text-suave">
+      <b className="text-texto">{valor === 'dome' ? 'DOME' : 'Personal'}</b>. {aviso} (si no, ese dinero cambiaría de cuenta sin que
+      ningún movimiento lo explique).
+    </p>
+  )
+}
+
 /** Crear o editar un objetivo de ahorro */
 export function EditorObjetivo({ objetivo, vacio, onCerrar }: { objetivo?: Objetivo; vacio: boolean; onCerrar: (borrado?: boolean) => void }) {
   const [cuenta, setCuenta] = useState<CuentaId>(objetivo?.cuenta ?? 'personal')
@@ -43,14 +54,7 @@ export function EditorObjetivo({ objetivo, vacio, onCerrar }: { objetivo?: Objet
       </Campo>
       <CampoImporte etiqueta="Meta" valor={meta} onChange={setMeta} />
       <Titulo>¿De qué cuenta sale el dinero?</Titulo>
-      {vacio ? (
-        <Segmentos valor={cuenta} opciones={[{ id: 'personal', nombre: 'Personal' }, { id: 'dome', nombre: 'DOME' }]} onChange={setCuenta} />
-      ) : (
-        <p className="rounded-2xl bg-tarjeta px-4 py-3 text-[14px] leading-snug text-suave">
-          <b className="text-texto">{cuenta === 'dome' ? 'DOME' : 'Personal'}</b>. Para cambiarla, primero saca todo el dinero del objetivo
-          (si no, ese dinero cambiaría de cuenta sin que ningún movimiento lo explique).
-        </p>
-      )}
+      <SelectorCuenta vacio={vacio} valor={cuenta} onChange={setCuenta} aviso="Para cambiarla, primero saca todo el dinero del objetivo" />
       <Titulo>Color</Titulo>
       <SelectorColor valor={color} onChange={setColor} />
       <Titulo>Icono</Titulo>
@@ -65,6 +69,8 @@ export function EditorObjetivo({ objetivo, vacio, onCerrar }: { objetivo?: Objet
 
 /** Crear o editar un activo de inversión, con lo "ya invertido antes de empezar" */
 export function EditorActivo({ activo, apartados, onCerrar }: { activo?: Activo; apartados: Apartado[]; onCerrar: (borrado?: boolean) => void }) {
+  const vacio = !activo || saldoHucha(apartados.filter((a) => a.hucha === huchaActivo(activo.id))) === 0
+  const [cuenta, setCuenta] = useState<CuentaId>(activo?.cuenta ?? 'personal')
   const previoActual = activo ? apartados.find((a) => a.hucha === huchaActivo(activo.id) && a.tipo === 'previo') : undefined
   const [nombre, setNombre] = useState(activo?.nombre ?? '')
   const [icono, setIcono] = useState(activo?.icono ?? 'grafica')
@@ -77,7 +83,7 @@ export function EditorActivo({ activo, apartados, onCerrar }: { activo?: Activo;
     <Pantalla titulo={activo ? 'Editar activo' : 'Nuevo activo'} onCerrar={() => onCerrar()} z={60}
       pie={<BotonesPie puedeBorrar={!!activo} valido={valido} onBorrar={() => setBorrando(true)}
         onGuardar={async () => {
-          await guardarActivo({ id: activo?.id, nombre, icono, color }, { importe: leerImporte(previo), fecha: previoActual?.fecha ?? hoy() })
+          await guardarActivo({ id: activo?.id, cuenta, nombre, icono, color }, { importe: leerImporte(previo), fecha: previoActual?.fecha ?? hoy() })
           onCerrar()
         }} />}
     >
@@ -86,6 +92,8 @@ export function EditorActivo({ activo, apartados, onCerrar }: { activo?: Activo;
         <input aria-label="Nombre" value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Ej.: Bitcoin, MSTR…" maxLength={40} autoFocus={!activo}
           className="h-12 w-full bg-transparent text-[17px] outline-none placeholder:text-suave" />
       </Campo>
+      <Titulo>¿Con qué cuenta inviertes?</Titulo>
+      <SelectorCuenta vacio={vacio} valor={cuenta} onChange={setCuenta} aviso="Para cambiarla, esta inversión tiene que estar a 0 €" />
       <CampoImporte etiqueta="Ya invertido antes de empezar" valor={previo} onChange={setPrevio} />
       <p className="mt-2 px-1 text-[13px] leading-snug text-suave">
         Lo que ya tenías puesto antes de usar la app (míralo en tu broker como «coste» o «invertido»). Suma a tu saldo, pero no a tu disponible. Déjalo vacío si empiezas de cero.
@@ -116,6 +124,7 @@ export function PantallaVenta({ activos, apartados, activoInicial, onCerrar }: {
   const g = (resultado === 'ganancia' ? 1 : -1) * leerImporte(diferencia)
   const coste = costeVenta({ importe: r, ganancia: g } as Apartado)
   const enHucha = Math.max(0, saldoHucha(apartados.filter((a) => a.hucha === huchaActivo(activo))))
+  const cuenta = activos.find((a) => a.id === activo)?.cuenta === 'dome' ? 'DOME' : 'Personal'
   const valido = !!activo && r > 0 && coste >= 0 && !guardando
 
   return (
@@ -140,10 +149,10 @@ export function PantallaVenta({ activos, apartados, activoInicial, onCerrar }: {
         <div className="num mt-4 space-y-1 rounded-2xl bg-tarjeta px-4 py-3 text-[14px]">
           <p className="flex justify-between"><span className="text-suave">Sale de la hucha (lo que pusiste)</span><b>{eur(coste)}</b></p>
           <p className="flex justify-between">
-            <span className="text-suave">{g >= 0 ? 'Ingreso «Inversiones»' : 'Gasto «Pérdidas inversión»'}</span>
+            <span className="text-suave">{g >= 0 ? `Ingreso «Inversiones» en ${cuenta}` : `Gasto «Pérdidas inversión» en ${cuenta}`}</span>
             <b className={g > 0 ? 'text-ingreso' : g < 0 ? 'text-gasto' : ''}>{eur(Math.abs(g))}</b>
           </p>
-          <p className="flex justify-between border-t border-white/5 pt-1"><span className="text-suave">Vuelve a tu disponible</span><b>{eur(r)}</b></p>
+          <p className="flex justify-between border-t border-white/5 pt-1"><span className="text-suave">Vuelve a tu disponible de {cuenta}</span><b>{eur(r)}</b></p>
           {coste < 0 && <p className="text-gasto">La ganancia no puede ser mayor que lo recibido.</p>}
           {coste > enHucha && coste >= 0 && <p className="text-aviso">Ojo: sale más de lo que tienes aportado en este activo. ¿Falta poner lo «ya invertido antes»?</p>}
         </div>
