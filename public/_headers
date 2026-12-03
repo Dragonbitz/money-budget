@@ -1,0 +1,7 @@
+# El "vigilante" de la app (service worker) se revisa siempre, para que las actualizaciones lleguen.
+/sw.js
+  Cache-Control: no-cache
+/registerSW.js
+  Cache-Control: no-cache
+/manifest.webmanifest
+  Cache-Control: no-cache
