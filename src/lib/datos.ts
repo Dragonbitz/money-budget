@@ -7,12 +7,14 @@ export function useDatos() {
   const cuentas = useLiveQuery(() => db.cuentas.orderBy('id').toArray(), [])
   const categorias = useLiveQuery(() => db.categorias.toArray(), [])
   const movimientos = useLiveQuery(() => db.movimientos.toArray(), [])
-  const cargado = !!cuentas && !!categorias && !!movimientos
+  const reglas = useLiveQuery(() => db.reglas.toArray(), [])
+  const cargado = !!cuentas && !!categorias && !!movimientos && !!reglas
   return {
     cargado,
     cuentas: ordenarCuentas(cuentas ?? []),
     categorias: categorias ?? [],
     movimientos: movimientos ?? [],
+    reglas: reglas ?? [],
   }
 }
 

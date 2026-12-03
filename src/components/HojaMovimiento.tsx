@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Calendar, ChevronLeft, StickyNote, Trash2, X } from 'lucide-react'
 import { leerAjuste } from '../db/db'
 import { borrarMovimiento, crearMovimiento, editarMovimiento } from '../db/acciones'
@@ -15,6 +16,8 @@ interface Props {
   categorias: Categoria[]
   /** Si viene, se está editando un movimiento existente */
   movimiento?: Movimiento
+  /** Atajo: cuenta y categoría ya elegidas (p. ej. "Rodaje") */
+  atajo?: { cuenta: CuentaId; clave: string }
   onCerrar: () => void
 }
 
@@ -22,14 +25,16 @@ interface Props {
  * Hoja para añadir o editar un gasto/ingreso.
  * Paso 1: elegir cuenta. Paso 2: importe, categoría, fecha y nota.
  */
-export function HojaMovimiento({ tipo: tipoInicial, cuentas, categorias, movimiento, onCerrar }: Props) {
+export function HojaMovimiento({ tipo: tipoInicial, cuentas, categorias, movimiento, atajo, onCerrar }: Props) {
   const editando = !!movimiento
   const [tipo, setTipo] = useState<Tipo>(movimiento?.tipo ?? tipoInicial)
-  const [paso, setPaso] = useState<'cuenta' | 'form'>(editando ? 'form' : 'cuenta')
-  const [cuenta, setCuenta] = useState<CuentaId | null>(movimiento?.cuenta ?? null)
+  const catAtajo = atajo && categorias.find((c) => c.cuenta === atajo.cuenta && c.tipo === tipoInicial && c.clave === atajo.clave)
+  const [paso, setPaso] = useState<'cuenta' | 'form'>(editando || atajo ? 'form' : 'cuenta')
+  const [cuenta, setCuenta] = useState<CuentaId | null>(movimiento?.cuenta ?? atajo?.cuenta ?? null)
   const [ultimaCuenta, setUltimaCuenta] = useState<CuentaId | null>(null)
   const [texto, setTexto] = useState(movimiento ? centimosATexto(movimiento.importe) : '')
-  const [categoria, setCategoria] = useState<string>(movimiento?.categoria ?? '')
+  const [categoria, setCategoria] = useState<string>(movimiento?.categoria ?? catAtajo?.id ?? '')
+  const [rodaje, setRodaje] = useState(movimiento?.rodaje ?? '')
   const [fecha, setFecha] = useState(movimiento?.fecha ?? hoy())
   const [nota, setNota] = useState(movimiento?.nota ?? '')
   const [verNota, setVerNota] = useState(!!movimiento?.nota)
@@ -48,6 +53,7 @@ export function HojaMovimiento({ tipo: tipoInicial, cuentas, categorias, movimie
   // Al elegir cuenta, preselecciona la última categoría usada en esa cuenta
   useEffect(() => {
     if (!cuenta || (editando && cuenta === movimiento?.cuenta && tipo === movimiento.tipo)) return
+    if (catAtajo && cuenta === catAtajo.cuenta && tipo === catAtajo.tipo) return
     let vivo = true
     leerAjuste<string>(`ultimaCategoria:${cuenta}:${tipo}`, '').then((id) => {
       if (!vivo) return
@@ -59,12 +65,13 @@ export function HojaMovimiento({ tipo: tipoInicial, cuentas, categorias, movimie
   const importe = textoACentimos(texto)
   const nombreCuenta = cuentas.find((c) => c.id === cuenta)?.nombre ?? ''
   const esGasto = tipo === 'gasto'
+  const esRodaje = cats.find((c) => c.id === categoria)?.clave === 'rodajes'
   const puedeGuardar = importe > 0 && !!cuenta && !!categoria && !guardando
 
   async function guardar() {
     if (!puedeGuardar || !cuenta) return
     setGuardando(true)
-    const datos = { cuenta, tipo, importe, categoria, fecha, nota }
+    const datos = { cuenta, tipo, importe, categoria, fecha, nota, rodaje: esRodaje ? rodaje : undefined }
     if (movimiento) await editarMovimiento(movimiento.id, datos)
     else await crearMovimiento(datos)
     navigator.vibrate?.(15)
@@ -76,12 +83,12 @@ export function HojaMovimiento({ tipo: tipoInicial, cuentas, categorias, movimie
     onCerrar()
   }
 
-  return (
-    <div className="anim-aparecer fixed inset-0 z-50 bg-black/50">
+  return createPortal(
+    <div className="anim-aparecer fixed inset-0 z-[65] bg-black/50">
       <div className="anim-subir absolute inset-0 flex flex-col bg-fondo pt-segura">
         {/* Cabecera */}
         <div className="flex h-12 items-center justify-between px-3">
-          {paso === 'form' && !editando ? (
+          {paso === 'form' && !editando && !atajo ? (
             <button type="button" onClick={() => setPaso('cuenta')} className="pulsable flex h-10 items-center gap-1 rounded-full bg-tarjeta pl-2 pr-3.5 text-[15px] font-medium" aria-label="Cambiar cuenta">
               <ChevronLeft size={18} /> {nombreCuenta}
             </button>
@@ -89,7 +96,7 @@ export function HojaMovimiento({ tipo: tipoInicial, cuentas, categorias, movimie
             <span className="w-10" />
           )}
           <h1 className="text-[17px] font-semibold">
-            {editando ? `Editar ${esGasto ? 'gasto' : 'ingreso'}` : esGasto ? 'Nuevo gasto' : 'Nuevo ingreso'}
+            {editando ? `Editar ${esGasto ? 'gasto' : 'ingreso'}` : atajo?.clave === 'rodajes' ? 'Nuevo rodaje' : esGasto ? 'Nuevo gasto' : 'Nuevo ingreso'}
           </h1>
           <button type="button" onClick={onCerrar} aria-label="Cerrar" className="pulsable flex h-10 w-10 items-center justify-center rounded-full bg-tarjeta">
             <X size={20} />
@@ -130,7 +137,7 @@ export function HojaMovimiento({ tipo: tipoInicial, cuentas, categorias, movimie
 
             {/* Importe */}
             <div className="flex flex-1 flex-col items-center justify-center px-5 py-2">
-              {editando && <span className="mb-1 text-sm text-suave">{nombreCuenta}</span>}
+              {(editando || atajo) && <span className="mb-1 text-sm text-suave">{nombreCuenta}</span>}
               <div className={`num font-display text-[56px] font-bold leading-none ${texto ? (esGasto ? 'text-gasto' : 'text-ingreso') : 'text-suave/60'}`}>
                 {textoBonito(texto)}<span className="ml-1 text-[36px]">€</span>
               </div>
@@ -154,6 +161,18 @@ export function HojaMovimiento({ tipo: tipoInicial, cuentas, categorias, movimie
                 )
               })}
             </div>
+
+            {esRodaje && (
+              <div className="px-4 pb-2">
+                <input
+                  value={rodaje}
+                  onChange={(e) => setRodaje(e.target.value)}
+                  placeholder="Nombre del rodaje"
+                  maxLength={80}
+                  className="h-11 w-full rounded-2xl bg-tarjeta px-4 outline-none placeholder:text-suave"
+                />
+              </div>
+            )}
 
             {/* Fecha y nota */}
             <div className="flex gap-2 px-4 pb-3">
@@ -216,7 +235,7 @@ export function HojaMovimiento({ tipo: tipoInicial, cuentas, categorias, movimie
           onCancelar={() => setConfirmarBorrado(false)}
         />
       )}
-    </div>
+    </div>,
+    document.body,
   )
 }
-

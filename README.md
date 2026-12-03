@@ -78,7 +78,11 @@ Stack: Vite + React + TypeScript + Tailwind, `vite-plugin-pwa` (service worker) 
 | `src/db/acciones.ts` | Crear, editar y borrar movimientos; saldo inicial |
 | `src/db/resumen.ts` | Cálculo de ingresos, gastos, saldo y disponible |
 | `src/db/copia.ts` | Exportar e importar la copia de seguridad (.json) |
-| `src/screens/` | Pantallas: Inicio, Movimientos, Ajustes |
+| `src/db/fijos.ts` | Gastos fijos: se apuntan al abrir la app, sin duplicar (tabla `generados`) |
+| `src/screens/` | Pantallas: Inicio, Movimientos, Categorías, Ajustes |
+| `src/components/GastosFijos.tsx` | Lista y editor de gastos fijos |
+| `src/components/EditorCategorias.tsx` | Crear, renombrar, ordenar y borrar categorías |
+| `src/components/HojaSueldo.tsx` | Pasar dinero de DOME a Personal |
 | `src/components/HojaMovimiento.tsx` | Añadir/editar gasto o ingreso |
 | `src/lib/money.ts` | Formato `1.234,56 €` (el dinero se guarda en céntimos) |
 
@@ -88,6 +92,11 @@ Stack: Vite + React + TypeScript + Tailwind, `vite-plugin-pwa` (service worker) 
 - **Disponible** = saldo − lo apartado en huchas (objetivos, impuestos, inversiones; fase 3).
 - El **saldo inicial** suma al saldo pero no cuenta como ingreso del mes.
 - En el total conjunto, el **salario del estudio** (transferencia) no cuenta doble.
+- **Sueldo** = dos movimientos con la misma `transferencia` (gasto "Sueldo" en DOME e ingreso
+  "Salario" en Personal). Se editan y se borran juntos. Esas dos categorías no se pueden borrar.
+- **Gastos fijos**: cada regla + mes se apunta una sola vez (tabla `generados`). Si borras un
+  movimiento apuntado por una regla, no vuelve a aparecer. Al reactivar una regla en pausa no
+  se rellenan los meses en pausa. Días 29–31 en meses cortos → último día del mes.
 
 ---
 
@@ -111,7 +120,8 @@ Stack: Vite + React + TypeScript + Tailwind, `vite-plugin-pwa` (service worker) 
 
 - [x] Fase 1: app instalable, cuentas, categorías, añadir/editar/borrar movimientos,
       inicio con resumen por cuenta, saldo inicial, copia de seguridad.
-- [ ] Fase 2: categorías editables, gastos fijos automáticos, salario del estudio, rodajes.
+- [x] Fase 2: pestaña Categorías (reparto del mes y editor), gastos fijos automáticos,
+      sueldo DOME → Personal (automático y puntual) y rodajes con nombre.
 - [ ] Fase 3: objetivos de ahorro, hucha de impuestos (IVA/IRPF), hucha de inversiones
       (con lo ya invertido antes de empezar).
 - [ ] Fase 4: estadísticas y pulido.

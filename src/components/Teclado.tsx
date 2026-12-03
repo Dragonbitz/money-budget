@@ -24,7 +24,7 @@ export function Teclado({ valor, onChange }: { valor: string; onChange: (v: stri
           key={t}
           type="button"
           onClick={() => pulsar(t)}
-          aria-label={t === 'borrar' ? 'Borrar' : t === ',' ? 'Coma decimal' : t}
+          aria-label={t === 'borrar' ? 'Borrar cifra' : t === ',' ? 'Coma decimal' : t}
           className="pulsable flex h-14 items-center justify-center rounded-2xl bg-tarjeta text-2xl font-medium active:bg-elevado"
         >
           {t === 'borrar' ? <Delete size={24} /> : t}

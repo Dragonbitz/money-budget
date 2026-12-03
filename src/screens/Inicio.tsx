@@ -1,4 +1,4 @@
-import { ArrowDownLeft, ArrowUpRight, CloudUpload } from 'lucide-react'
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Clapperboard, CloudUpload } from 'lucide-react'
 import type { Categoria, Cuenta, Movimiento } from '../db/types'
 import { resumenCuenta } from '../db/resumen'
 import { eur } from '../lib/money'
@@ -16,9 +16,11 @@ interface Props {
   onEditar: (m: Movimiento) => void
   onVerTodos: () => void
   onIrAjustes: () => void
+  onSueldo: () => void
+  onRodaje: () => void
 }
 
-export function Inicio({ mes, setMes, cuentas, categorias, movimientos, onEditar, onVerTodos, onIrAjustes }: Props) {
+export function Inicio({ mes, setMes, cuentas, categorias, movimientos, onEditar, onVerTodos, onIrAjustes, onSueldo, onRodaje }: Props) {
   const total = resumenCuenta(movimientos, 'todas', mes)
   const cats = mapaCategorias(categorias)
   const ultimos = ordenarMovimientos(movimientos).slice(0, 5)
@@ -34,6 +36,15 @@ export function Inicio({ mes, setMes, cuentas, categorias, movimientos, onEditar
           </p>
         </div>
       </header>
+
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <button type="button" onClick={onSueldo} className="pulsable flex h-11 items-center justify-center gap-2 rounded-2xl bg-tarjeta text-[14px] font-semibold">
+          <ArrowLeftRight size={17} className="text-acento" /> Pasar a Personal
+        </button>
+        <button type="button" onClick={onRodaje} className="pulsable flex h-11 items-center justify-center gap-2 rounded-2xl bg-tarjeta text-[14px] font-semibold">
+          <Clapperboard size={17} className="text-aviso" /> Rodaje
+        </button>
+      </div>
 
       <AvisoCopia hayDatos={movimientos.length > 0} onClick={onIrAjustes} />
 

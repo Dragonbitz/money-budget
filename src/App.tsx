@@ -1,33 +1,52 @@
-import { useState } from 'react'
-import { House, List, Minus, Plus, Settings } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { ChartPie, House, List, Minus, Plus, Settings } from 'lucide-react'
 import { useRegisterSW } from 'virtual:pwa-register/react'
-import type { Movimiento, Tipo } from './db/types'
+import type { CuentaId, Movimiento, Tipo } from './db/types'
 import { useDatos } from './lib/datos'
 import { mesActual } from './lib/dates'
 import { Inicio } from './screens/Inicio'
 import { Movimientos } from './screens/Movimientos'
 import { Ajustes } from './screens/Ajustes'
 import { HojaMovimiento } from './components/HojaMovimiento'
+import { HojaSueldo } from './components/HojaSueldo'
+import { Categorias } from './screens/Categorias'
+import { generarFijos } from './db/fijos'
 
-type Pestana = 'inicio' | 'movimientos' | 'ajustes'
+type Pestana = 'inicio' | 'movimientos' | 'categorias' | 'ajustes'
+
+type Hoja =
+  | { clase: 'mov'; tipo: Tipo; movimiento?: Movimiento; atajo?: { cuenta: CuentaId; clave: string } }
+  | { clase: 'sueldo'; movimiento?: Movimiento }
 
 const PESTANAS: { id: Pestana; nombre: string; Icono: typeof House }[] = [
   { id: 'inicio', nombre: 'Inicio', Icono: House },
   { id: 'movimientos', nombre: 'Movimientos', Icono: List },
+  { id: 'categorias', nombre: 'Categorías', Icono: ChartPie },
   { id: 'ajustes', nombre: 'Ajustes', Icono: Settings },
 ]
 
 export default function App() {
-  const { cargado, cuentas, categorias, movimientos } = useDatos()
+  const { cargado, cuentas, categorias, movimientos, reglas } = useDatos()
   const [pestana, setPestana] = useState<Pestana>('inicio')
   const [mes, setMes] = useState(mesActual())
-  const [hoja, setHoja] = useState<{ tipo: Tipo; movimiento?: Movimiento } | null>(null)
+  const [hoja, setHoja] = useState<Hoja | null>(null)
+
+  // Gastos fijos: se apuntan al abrir la app y cada vez que vuelves a ella
+  useEffect(() => {
+    const revisar = () => { if (document.visibilityState === 'visible') generarFijos() }
+    revisar()
+    document.addEventListener('visibilitychange', revisar)
+    return () => document.removeEventListener('visibilitychange', revisar)
+  }, [])
 
   const ir = (p: Pestana) => {
     setPestana(p)
     window.scrollTo({ top: 0 })
   }
-  const editar = (m: Movimiento) => setHoja({ tipo: m.tipo, movimiento: m })
+  const editar = (m: Movimiento) =>
+    setHoja(m.transferencia ? { clase: 'sueldo', movimiento: m } : { clase: 'mov', tipo: m.tipo, movimiento: m })
+  // Importe propuesto al pasar dinero a Personal: el del sueldo automático, si existe
+  const sueldoSugerido = reglas.find((r) => r.tipo === 'sueldo' && r.activa)?.importe
 
   if (!cargado) return <div className="h-full bg-fondo" />
 
@@ -39,26 +58,31 @@ export default function App() {
             <Inicio
               mes={mes} setMes={setMes} cuentas={cuentas} categorias={categorias} movimientos={movimientos}
               onEditar={editar} onVerTodos={() => ir('movimientos')} onIrAjustes={() => ir('ajustes')}
+              onSueldo={() => setHoja({ clase: 'sueldo' })}
+              onRodaje={() => setHoja({ clase: 'mov', tipo: 'ingreso', atajo: { cuenta: 'personal', clave: 'rodajes' } })}
             />
           )}
           {pestana === 'movimientos' && (
             <Movimientos mes={mes} setMes={setMes} cuentas={cuentas} categorias={categorias} movimientos={movimientos} onEditar={editar} />
           )}
-          {pestana === 'ajustes' && <Ajustes cuentas={cuentas} movimientos={movimientos} />}
+          {pestana === 'categorias' && (
+            <Categorias mes={mes} setMes={setMes} cuentas={cuentas} categorias={categorias} movimientos={movimientos} onEditar={editar} />
+          )}
+          {pestana === 'ajustes' && <Ajustes cuentas={cuentas} categorias={categorias} movimientos={movimientos} reglas={reglas} />}
         </div>
       </main>
 
       {/* Barra inferior fija: botones de añadir + navegación */}
       <div inert={!!hoja} className="fixed inset-x-0 bottom-0 z-40 border-t border-white/5 bg-fondo/85 pb-segura backdrop-blur-xl">
         <div className="grid grid-cols-2 gap-3 px-4 pt-3">
-          <button type="button" onClick={() => setHoja({ tipo: 'gasto' })} className="pulsable flex h-14 items-center justify-center gap-2 rounded-2xl bg-gasto text-[17px] font-semibold text-black shadow-lg shadow-gasto/20">
+          <button type="button" onClick={() => setHoja({ clase: 'mov', tipo: 'gasto' })} className="pulsable flex h-14 items-center justify-center gap-2 rounded-2xl bg-gasto text-[17px] font-semibold text-black shadow-lg shadow-gasto/20">
             <Minus size={20} strokeWidth={2.75} /> Gasto
           </button>
-          <button type="button" onClick={() => setHoja({ tipo: 'ingreso' })} className="pulsable flex h-14 items-center justify-center gap-2 rounded-2xl bg-ingreso text-[17px] font-semibold text-black shadow-lg shadow-ingreso/20">
+          <button type="button" onClick={() => setHoja({ clase: 'mov', tipo: 'ingreso' })} className="pulsable flex h-14 items-center justify-center gap-2 rounded-2xl bg-ingreso text-[17px] font-semibold text-black shadow-lg shadow-ingreso/20">
             <Plus size={20} strokeWidth={2.75} /> Ingreso
           </button>
         </div>
-        <nav className="mt-1 grid grid-cols-3">
+        <nav className="mt-1 grid grid-cols-4">
           {PESTANAS.map(({ id, nombre, Icono }) => (
             <button
               key={id}
@@ -74,15 +98,19 @@ export default function App() {
         </nav>
       </div>
 
-      {hoja && (
+      {hoja?.clase === 'mov' && (
         <HojaMovimiento
           key={hoja.movimiento?.id ?? hoja.tipo}
           tipo={hoja.tipo}
           movimiento={hoja.movimiento}
+          atajo={hoja.atajo}
           cuentas={cuentas}
           categorias={categorias}
           onCerrar={() => setHoja(null)}
         />
+      )}
+      {hoja?.clase === 'sueldo' && (
+        <HojaSueldo movimiento={hoja.movimiento} importeSugerido={sueldoSugerido} onCerrar={() => setHoja(null)} />
       )}
 
       <AvisoActualizacion />

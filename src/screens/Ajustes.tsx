@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { CloudDownload, CloudUpload, HardDrive, PiggyBank } from 'lucide-react'
-import type { Cuenta, CuentaId, Movimiento } from '../db/types'
+import { ChevronRight, CloudDownload, CloudUpload, HardDrive, PiggyBank, Repeat } from 'lucide-react'
+import type { Categoria, Cuenta, CuentaId, Movimiento, Regla } from '../db/types'
 import { exportarCopia, leerCopia, restaurarCopia, type InfoCopia } from '../db/copia'
 import { fijarSaldoInicial } from '../db/acciones'
 import { pedirAlmacenamientoPersistente } from '../db/db'
@@ -8,13 +8,17 @@ import { useAjuste } from '../lib/datos'
 import { diasDesde, fechaLarga, hoy } from '../lib/dates'
 import { centimosATexto, eur, leerImporte } from '../lib/money'
 import { Dialogo } from '../components/Dialogo'
+import { GastosFijos } from '../components/GastosFijos'
 
 interface Props {
   cuentas: Cuenta[]
+  categorias: Categoria[]
   movimientos: Movimiento[]
+  reglas: Regla[]
 }
 
-export function Ajustes({ cuentas, movimientos }: Props) {
+export function Ajustes({ cuentas, categorias, movimientos, reglas }: Props) {
+  const [verFijos, setVerFijos] = useState(false)
   const ultima = useAjuste<number | null>('copia:ultima', null)
   const [mensaje, setMensaje] = useState<{ ok: boolean; texto: string } | null>(null)
   const [pendiente, setPendiente] = useState<{ info: InfoCopia; datos: unknown } | null>(null)
@@ -64,7 +68,18 @@ export function Ajustes({ cuentas, movimientos }: Props) {
     <div className="px-4">
       <h1 className="pt-2 font-display text-[28px] font-bold">Ajustes</h1>
 
-      <h2 className="mb-2 mt-5 px-1 text-[13px] font-semibold uppercase tracking-wide text-suave">Copia de seguridad</h2>
+      <button type="button" onClick={() => setVerFijos(true)} className="pulsable mt-4 flex w-full items-center gap-3 rounded-3xl bg-tarjeta px-5 py-4 text-left">
+        <Repeat size={22} className="text-acento" />
+        <span className="flex-1">
+          <span className="block text-[16px] font-medium">Gastos fijos</span>
+          <span className="block text-[13px] text-suave">
+            {reglas.filter((r) => r.activa).length} activos · se apuntan solos cada mes
+          </span>
+        </span>
+        <ChevronRight size={20} className="text-suave" />
+      </button>
+
+      <h2 className="mb-2 mt-6 px-1 text-[13px] font-semibold uppercase tracking-wide text-suave">Copia de seguridad</h2>
       <div className="rounded-3xl bg-tarjeta p-5">
         <p className="text-[15px] leading-snug text-suave">
           Tus datos solo están en este iPhone. Haz una copia cada semana y guárdala en <b className="text-texto">iCloud Drive</b>{' '}
@@ -133,6 +148,8 @@ export function Ajustes({ cuentas, movimientos }: Props) {
           onCancelar={() => setPendiente(null)}
         />
       )}
+
+      {verFijos && <GastosFijos reglas={reglas} categorias={categorias} onCerrar={() => setVerFijos(false)} />}
 
       {editarInicial && (
         <EditorSaldoInicial

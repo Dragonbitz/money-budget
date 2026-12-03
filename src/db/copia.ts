@@ -5,7 +5,7 @@ import { hoy } from '../lib/dates'
 // Es como fotocopiar la libreta entera.
 
 const APP = 'money-budget'
-const VERSION = 1
+const VERSION = 2
 
 export async function crearCopia(): Promise<File> {
   const datos = {
@@ -16,6 +16,8 @@ export async function crearCopia(): Promise<File> {
     categorias: await db.categorias.toArray(),
     movimientos: await db.movimientos.toArray(),
     ajustes: (await db.ajustes.toArray()).filter((a) => !a.clave.startsWith('copia:')),
+    reglas: await db.reglas.toArray(),
+    generados: await db.generados.toArray(),
   }
   const json = JSON.stringify(datos, null, 1)
   return new File([json], `money-budget-copia-${hoy()}.json`, { type: 'application/json' })
@@ -69,6 +71,9 @@ export async function leerCopia(archivo: File): Promise<{ info: InfoCopia; datos
   for (const t of ['cuentas', 'categorias', 'movimientos', 'ajustes']) {
     if (!Array.isArray(datos[t])) throw new Error(`La copia está incompleta (falta "${t}").`)
   }
+  // Las copias de la versión 1 no tenían gastos fijos
+  datos.reglas ??= []
+  datos.generados ??= []
   return {
     datos,
     info: { exportado: datos.exportado, movimientos: datos.movimientos.length, categorias: datos.categorias.length },
@@ -77,13 +82,15 @@ export async function leerCopia(archivo: File): Promise<{ info: InfoCopia; datos
 
 /** Sustituye TODOS los datos de la app por los de la copia. */
 export async function restaurarCopia(datos: any) {
-  await db.transaction('rw', [db.cuentas, db.categorias, db.movimientos, db.ajustes], async () => {
+  await db.transaction('rw', [db.cuentas, db.categorias, db.movimientos, db.ajustes, db.reglas, db.generados], async () => {
     const ultimaCopia = await db.ajustes.get('copia:ultima')
-    await Promise.all([db.cuentas.clear(), db.categorias.clear(), db.movimientos.clear(), db.ajustes.clear()])
+    await Promise.all([db.cuentas.clear(), db.categorias.clear(), db.movimientos.clear(), db.ajustes.clear(), db.reglas.clear(), db.generados.clear()])
     await db.cuentas.bulkAdd(datos.cuentas)
     await db.categorias.bulkAdd(datos.categorias)
     await db.movimientos.bulkAdd(datos.movimientos)
     await db.ajustes.bulkAdd(datos.ajustes)
+    await db.reglas.bulkAdd(datos.reglas)
+    await db.generados.bulkAdd(datos.generados)
     // La copia que acabas de restaurar ya es una copia: cuenta como la última si no había otra
     await db.ajustes.put(ultimaCopia ?? { clave: 'copia:ultima', valor: Date.parse(datos.exportado) || Date.now() })
   })

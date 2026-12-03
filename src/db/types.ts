@@ -45,3 +45,32 @@ export interface Ajuste {
   clave: string
   valor: unknown
 }
+
+/** Tipo de gasto fijo: "sueldo" = traspaso automático de DOME a Personal */
+export type TipoRegla = Tipo | 'sueldo'
+
+/** Gasto (o ingreso) fijo mensual que la app apunta sola */
+export interface Regla {
+  id: string
+  nombre: string
+  tipo: TipoRegla
+  /** Para "sueldo" se ignora: siempre de DOME a Personal */
+  cuenta: CuentaId
+  /** Para "sueldo" se ignora: usa Sueldo (DOME) y Salario (Personal) */
+  categoria: string
+  importe: number
+  /** Día del mes (1–31). Si el mes es más corto, se usa el último día */
+  dia: number
+  activa: boolean
+  /** Primer mes ("AAAA-MM") que se puede apuntar */
+  desde: string
+  creado: number
+  editado: number
+}
+
+/** Registro de "esta regla ya se apuntó este mes", para no duplicar nunca */
+export interface Generado {
+  clave: string
+  regla: string
+  mes: string
+}

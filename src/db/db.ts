@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
-import type { Ajuste, Categoria, Cuenta, Movimiento } from './types'
+import type { Ajuste, Categoria, Cuenta, Generado, Movimiento, Regla } from './types'
 import { CUENTAS, categoriasPorDefecto } from './semilla'
 
 // La base de datos vive DENTRO del teléfono (IndexedDB de Safari).
@@ -9,6 +9,8 @@ export const db = new Dexie('money-budget') as Dexie & {
   categorias: EntityTable<Categoria, 'id'>
   movimientos: EntityTable<Movimiento, 'id'>
   ajustes: EntityTable<Ajuste, 'clave'>
+  reglas: EntityTable<Regla, 'id'>
+  generados: EntityTable<Generado, 'clave'>
 }
 
 db.version(1).stores({
@@ -37,6 +39,16 @@ db.version(2)
         if (c.nombre === 'Suscripciones') c.clave = 'suscripciones'
       })
   })
+
+// Versión 3: gastos fijos automáticos (reglas) y su registro de "ya apuntado".
+db.version(3).stores({
+  cuentas: 'id',
+  categorias: 'id, cuenta, [cuenta+tipo]',
+  movimientos: 'id, cuenta, fecha, [cuenta+fecha], categoria, transferencia, regla',
+  ajustes: 'clave',
+  reglas: 'id',
+  generados: 'clave, regla',
+})
 
 // La primera vez que se abre la app, se rellenan las cuentas y categorías por defecto.
 db.on('populate', async (tx) => {

@@ -2,6 +2,9 @@ import {
   Armchair, Banknote, Brush, Car, Clapperboard, Dumbbell, Ellipsis, FileText, GraduationCap,
   HandCoins, HeartPulse, House, IdCard, Landmark, Megaphone, MonitorSmartphone, PiggyBank, Plane,
   Shirt, ShieldCheck, ShoppingCart, Smartphone, Store, TrendingUp, Tv, UtensilsCrossed, Wallet, Zap,
+  Gamepad2, Headphones, Film, Gift, Baby, PawPrint, Wifi, Droplet, Fuel, Beer, Coffee, Book, Ticket,
+  Wrench, Camera, Laptop, Bus, TrainFront, Sparkles, Scissors, Syringe, PenTool, Pill, Flame, Package,
+  Receipt, Percent, ParkingMeter, Bitcoin, Target,
   type LucideIcon,
 } from 'lucide-react'
 
@@ -13,6 +16,11 @@ export const ICONOS: Record<string, LucideIcon> = {
   megafono: Megaphone, hacienda: Landmark, pantallas: MonitorSmartphone, carnet: IdCard,
   sueldo: HandCoins, billete: Banknote, movil: Smartphone, sillon: Armchair, cartera: Wallet,
   claqueta: Clapperboard, grafica: TrendingUp, hucha: PiggyBank,
+  mando: Gamepad2, cascos: Headphones, peli: Film, regalo: Gift, bebe: Baby, mascota: PawPrint,
+  wifi: Wifi, agua: Droplet, gasolina: Fuel, cerveza: Beer, cafe: Coffee, libro: Book, entrada: Ticket,
+  herramienta: Wrench, camara: Camera, portatil: Laptop, bus: Bus, tren: TrainFront, brillo: Sparkles,
+  tijeras: Scissors, aguja: Syringe, pluma: PenTool, pastilla: Pill, fuego: Flame, paquete: Package,
+  recibo: Receipt, porcentaje: Percent, parking: ParkingMeter, bitcoin: Bitcoin, objetivo: Target,
 }
 
 export function Icono({ nombre, size = 20, className }: { nombre: string; size?: number; className?: string }) {
