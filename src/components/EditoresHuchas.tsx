@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { Activo, Apartado, CuentaId, Objetivo } from '../db/types'
-import { borrarActivo, borrarObjetivo, costeVenta, guardarActivo, guardarObjetivo, huchaActivo, saldoHucha, venderInversion } from '../db/huchas'
+import { borrarActivo, borrarApartado, borrarObjetivo, costeVenta, editarVenta, guardarActivo, guardarObjetivo, huchaActivo, saldoHucha, venderInversion } from '../db/huchas'
 import { COLORES } from '../db/semilla'
 import { hoy } from '../lib/dates'
 import { centimosATexto, eur, leerImporte } from '../lib/money'
@@ -110,29 +110,48 @@ export function EditorActivo({ activo, apartados, onCerrar }: { activo?: Activo;
   )
 }
 
-/** Registrar una venta: lo recibido y la ganancia/pérdida que indica el broker */
-export function PantallaVenta({ activos, apartados, activoInicial, onCerrar }: { activos: Activo[]; apartados: Apartado[]; activoInicial?: string; onCerrar: () => void }) {
-  const [activo, setActivo] = useState(activoInicial ?? activos[0]?.id ?? '')
-  const [recibido, setRecibido] = useState('')
-  const [resultado, setResultado] = useState<'ganancia' | 'perdida'>('ganancia')
-  const [diferencia, setDiferencia] = useState('')
-  const [fecha, setFecha] = useState(hoy())
-  const [nota, setNota] = useState('')
+/** Registrar una venta (o corregir una ya apuntada): lo recibido y la ganancia/pérdida que indica el broker */
+export function PantallaVenta({ activos, apartados, activoInicial, venta, onCerrar }: {
+  activos: Activo[]
+  apartados: Apartado[]
+  activoInicial?: string
+  /** Si viene, se está corrigiendo esta venta */
+  venta?: Apartado
+  onCerrar: () => void
+}) {
+  const [activo, setActivo] = useState(venta ? venta.hucha.slice('inv:'.length) : activoInicial ?? activos[0]?.id ?? '')
+  const [recibido, setRecibido] = useState(venta ? aTexto(venta.importe) : '')
+  const [resultado, setResultado] = useState<'ganancia' | 'perdida'>((venta?.ganancia ?? 0) < 0 ? 'perdida' : 'ganancia')
+  const [diferencia, setDiferencia] = useState(venta?.ganancia ? aTexto(Math.abs(venta.ganancia)) : '')
+  const [fecha, setFecha] = useState(venta?.fecha ?? hoy())
+  const [nota, setNota] = useState(venta?.nota ?? '')
   const [guardando, setGuardando] = useState(false)
+  const [borrando, setBorrando] = useState(false)
 
   const r = leerImporte(recibido)
   const g = (resultado === 'ganancia' ? 1 : -1) * leerImporte(diferencia)
   const coste = costeVenta({ importe: r, ganancia: g } as Apartado)
-  const enHucha = Math.max(0, saldoHucha(apartados.filter((a) => a.hucha === huchaActivo(activo))))
+  // Al corregir, lo "aportado" se calcula sin esta misma venta
+  const enHucha = Math.max(0, saldoHucha(apartados.filter((a) => a.hucha === huchaActivo(activo) && a.id !== venta?.id)))
   const cuenta = activos.find((a) => a.id === activo)?.cuenta === 'dome' ? 'DOME' : 'Personal'
   const valido = !!activo && r > 0 && coste >= 0 && !guardando
 
   return (
-    <Pantalla titulo="Vender" onCerrar={onCerrar} z={60}
-      pie={<button type="button" disabled={!valido} onClick={async () => { setGuardando(true); await venderInversion(activo, r, g, fecha, nota); onCerrar() }}
-        className="pulsable h-14 w-full rounded-2xl bg-acento text-[17px] font-semibold text-black disabled:opacity-35">Guardar venta</button>}
+    <Pantalla titulo={venta ? 'Editar venta' : 'Vender'} onCerrar={onCerrar} z={60}
+      pie={
+        <div className="flex gap-2">
+          {venta && <button type="button" onClick={() => setBorrando(true)} className="pulsable h-14 rounded-2xl bg-gasto/15 px-5 font-semibold text-gasto">Borrar</button>}
+          <button type="button" disabled={!valido} onClick={async () => {
+            setGuardando(true)
+            if (venta) await editarVenta(venta.id, r, g, fecha, nota)
+            else await venderInversion(activo, r, g, fecha, nota)
+            onCerrar()
+          }} className="pulsable h-14 flex-1 rounded-2xl bg-acento text-[17px] font-semibold text-black disabled:opacity-35">Guardar venta</button>
+        </div>
+      }
     >
-      <div className="mt-3"><Chips valor={activo} opciones={activos.map((a) => ({ id: a.id, nombre: a.nombre, color: a.color }))} onChange={setActivo} /></div>
+      {/* Al corregir una venta no se cambia de activo (bórrala y apúntala en el otro) */}
+      <div className="mt-3"><Chips valor={activo} opciones={activos.filter((a) => !venta || a.id === activo).map((a) => ({ id: a.id, nombre: a.nombre, color: a.color }))} onChange={setActivo} /></div>
       <p className="num mt-2 px-1 text-[13px] text-suave">Aportado en {activos.find((a) => a.id === activo)?.nombre}: {eur(enHucha)}</p>
 
       <CampoImporte etiqueta="Lo que te ha llegado" valor={recibido} onChange={setRecibido} />
@@ -156,6 +175,10 @@ export function PantallaVenta({ activos, apartados, activoInicial, onCerrar }: {
           {coste < 0 && <p className="text-gasto">La ganancia no puede ser mayor que lo recibido.</p>}
           {coste > enHucha && coste >= 0 && <p className="text-aviso">Ojo: sale más de lo que tienes aportado en este activo. ¿Falta poner lo «ya invertido antes»?</p>}
         </div>
+      )}
+      {borrando && venta && (
+        <Dialogo titulo="¿Borrar esta venta?" texto="También se borra su ingreso o gasto. Lo vendido vuelve a contar como invertido." confirmar="Borrar" peligro
+          onConfirmar={async () => { await borrarApartado(venta.id); onCerrar() }} onCancelar={() => setBorrando(false)} />
       )}
     </Pantalla>
   )

@@ -109,6 +109,10 @@ Stack: Vite + React + TypeScript + Tailwind, `vite-plugin-pwa` (service worker) 
   ingreso "Inversiones" (o la pérdida como gasto "Pérdidas inversión") en la cuenta del activo;
   si esa categoría no existe (DOME no la trae), se crea sola. El disponible sube en
   lo recibido. Borrar ese ingreso/gasto desde Movimientos borra también la venta.
+- **Corregir un apunte de hucha**: tocarlo en su historial. Si es un pago a Hacienda, su gasto
+  "Impuestos" cambia a la vez; si es una venta, su ingreso/gasto se rehace (puede pasar de
+  ganancia a pérdida, o desaparecer si queda a 0). Los movimientos que vienen de una hucha no se
+  editan desde Movimientos (solo se pueden borrar), para que nunca queden descuadrados.
 - El **saldo inicial** suma al saldo pero no cuenta como ingreso del mes (ni en las estadísticas).
 - **Estadísticas**: la media al mes solo usa meses **cerrados** (el mes en curso está a medias). En
   "Juntas" no cuenta el sueldo DOME → Personal. El gráfico empieza en el primer mes con datos.

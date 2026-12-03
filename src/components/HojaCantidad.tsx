@@ -2,7 +2,8 @@ import { useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Calendar, StickyNote, X } from 'lucide-react'
 import { fechaCorta, hoy } from '../lib/dates'
-import { textoACentimos, textoBonito } from '../lib/money'
+import { centimosATexto, textoACentimos, textoBonito } from '../lib/money'
+import { Dialogo } from './Dialogo'
 import { Teclado } from './Teclado'
 
 const COLOR = {
@@ -15,7 +16,7 @@ const COLOR = {
  * Hoja con teclado para meter un importe rápido en una hucha
  * (apartar para impuestos, aportar a un objetivo o a una inversión…).
  */
-export function HojaCantidad({ titulo, subtitulo, color = 'azul', extra, listo = true, onGuardar, onCerrar }: {
+export function HojaCantidad({ titulo, subtitulo, color = 'azul', extra, listo = true, inicial, onBorrar, textoBorrar, onGuardar, onCerrar }: {
   titulo: string
   subtitulo?: ReactNode
   color?: keyof typeof COLOR
@@ -23,13 +24,19 @@ export function HojaCantidad({ titulo, subtitulo, color = 'azul', extra, listo =
   extra?: ReactNode
   /** Si falta elegir algo en "extra" */
   listo?: boolean
+  /** Al editar un apunte: sus valores actuales */
+  inicial?: { importe: number; fecha: string; nota?: string }
+  /** Al editar: botón Borrar (pide confirmación) */
+  onBorrar?: () => Promise<unknown>
+  textoBorrar?: string
   onGuardar: (importe: number, fecha: string, nota: string) => Promise<unknown>
   onCerrar: () => void
 }) {
-  const [texto, setTexto] = useState('')
-  const [fecha, setFecha] = useState(hoy())
-  const [nota, setNota] = useState('')
-  const [verNota, setVerNota] = useState(false)
+  const [texto, setTexto] = useState(inicial ? centimosATexto(inicial.importe) : '')
+  const [fecha, setFecha] = useState(inicial?.fecha ?? hoy())
+  const [nota, setNota] = useState(inicial?.nota ?? '')
+  const [verNota, setVerNota] = useState(!!inicial?.nota)
+  const [borrando, setBorrando] = useState(false)
   const [guardando, setGuardando] = useState(false)
   const importe = textoACentimos(texto)
   const c = COLOR[color]
@@ -77,12 +84,21 @@ export function HojaCantidad({ titulo, subtitulo, color = 'azul', extra, listo =
           </div>
           <div className="px-4">
             <Teclado valor={texto} onChange={setTexto} />
-            <button type="button" disabled={!puede} onClick={guardar} className={`pulsable mt-2 h-14 w-full rounded-2xl text-lg font-semibold text-black disabled:opacity-35 ${c.boton}`}>
-              Guardar
-            </button>
+            <div className="mt-2 flex gap-2">
+              {onBorrar && (
+                <button type="button" onClick={() => setBorrando(true)} className="pulsable h-14 rounded-2xl bg-gasto/15 px-5 font-semibold text-gasto">Borrar</button>
+              )}
+              <button type="button" disabled={!puede} onClick={guardar} className={`pulsable h-14 flex-1 rounded-2xl text-lg font-semibold text-black disabled:opacity-35 ${c.boton}`}>
+                Guardar
+              </button>
+            </div>
           </div>
         </div>
       </div>
+      {borrando && onBorrar && (
+        <Dialogo titulo="¿Borrar este apunte?" texto={textoBorrar ?? 'El dinero volverá a contar como antes.'} confirmar="Borrar" peligro
+          onConfirmar={async () => { await onBorrar(); setBorrando(false); onCerrar() }} onCancelar={() => setBorrando(false)} />
+      )}
     </div>,
     document.body,
   )

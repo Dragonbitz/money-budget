@@ -2,13 +2,12 @@ import { useState } from 'react'
 import { ArrowDownToLine, ArrowUpFromLine, History, Landmark, Pencil, Plus, TrendingUp } from 'lucide-react'
 import type { Activo, Apartado, Concepto, CuentaId, Objetivo } from '../db/types'
 import {
-  HUCHA_IMPUESTOS, agruparPorHucha, apartar, borrarApartado, costeVenta, huchaActivo, huchaObjetivo, pagarHacienda, saldoHucha,
+  HUCHA_IMPUESTOS, agruparPorHucha, apartar, borrarApartado, costeVenta, editarApartado, huchaActivo, huchaObjetivo, pagarHacienda, saldoHucha,
 } from '../db/huchas'
 import { fechaCorta, hoy } from '../lib/dates'
 import { eur } from '../lib/money'
 import { IconoCategoria } from '../lib/icons'
 import { Pantalla } from '../components/Pantalla'
-import { Dialogo } from '../components/Dialogo'
 import { Chips, HojaCantidad } from '../components/HojaCantidad'
 import { EditorActivo, EditorObjetivo, PantallaVenta } from '../components/EditoresHuchas'
 import { Titulo } from '../components/Selectores'
@@ -24,7 +23,8 @@ type Hoja =
   | { k: 'pagoImp' }
   | { k: 'objetivo'; id: string; tipo: 'aporte' | 'retirada' }
   | { k: 'aporteInv'; activo?: string }
-  | { k: 'venta'; activo?: string }
+  | { k: 'venta'; activo?: string; ap?: Apartado }
+  | { k: 'editAp'; ap: Apartado }
   | { k: 'editObj'; obj?: Objetivo }
   | { k: 'editAct'; act?: Activo }
 
@@ -57,6 +57,12 @@ export function Huchas({ objetivos, activos, apartados }: Props) {
 
   const abrirAporteInv = (activo?: string) => { setActivoElegido(activo ?? activos[0]?.id ?? ''); setHoja({ k: 'aporteInv', activo }) }
   const abrirPago = () => { setConcepto(''); setHoja({ k: 'pagoImp' }) }
+  /** Tocar un apunte del historial: se abre para corregirlo */
+  const editarAp = (a: Apartado) => {
+    if (a.tipo === 'venta') setHoja({ k: 'venta', ap: a })
+    else if (a.tipo === 'previo') setHoja({ k: 'editAct', act: activos.find((x) => huchaActivo(x.id) === a.hucha) })
+    else { if (a.concepto) setConcepto(a.concepto); setHoja({ k: 'editAp', ap: a }) }
+  }
 
   const objDetalle = detalle?.startsWith('obj:') ? objetivos.find((o) => huchaObjetivo(o.id) === detalle) : undefined
   const actDetalle = detalle?.startsWith('inv:') ? activos.find((a) => huchaActivo(a.id) === detalle) : undefined
@@ -180,7 +186,7 @@ export function Huchas({ objetivos, activos, apartados }: Props) {
 
       {/* ───── Detalles ───── */}
       {detalle === HUCHA_IMPUESTOS && (
-        <Detalle titulo="Hucha de Hacienda" aps={lista(HUCHA_IMPUESTOS)} onCerrar={() => setDetalle(null)}
+        <Detalle titulo="Hucha de Hacienda" aps={lista(HUCHA_IMPUESTOS)} onEditar={editarAp} onCerrar={() => setDetalle(null)}
           cabecera={
             <>
               <IconoCategoria icono="hacienda" color={COLOR_IMP} size={56} />
@@ -201,7 +207,7 @@ export function Huchas({ objetivos, activos, apartados }: Props) {
         const s = saldo(huchaObjetivo(objDetalle.id))
         const falta = objDetalle.meta - s
         return (
-          <Detalle titulo={objDetalle.nombre} aps={lista(huchaObjetivo(objDetalle.id))} onCerrar={() => setDetalle(null)}
+          <Detalle titulo={objDetalle.nombre} aps={lista(huchaObjetivo(objDetalle.id))} onEditar={editarAp} onCerrar={() => setDetalle(null)}
             derecha={<BotonEditar onClick={() => setHoja({ k: 'editObj', obj: objDetalle })} />}
             cabecera={
               <>
@@ -226,7 +232,7 @@ export function Huchas({ objetivos, activos, apartados }: Props) {
         const aps = lista(huchaActivo(actDetalle.id))
         const g = gananciaRealizada(aps)
         return (
-          <Detalle titulo={actDetalle.nombre} aps={aps} onCerrar={() => setDetalle(null)}
+          <Detalle titulo={actDetalle.nombre} aps={aps} onEditar={editarAp} onCerrar={() => setDetalle(null)}
             derecha={<BotonEditar onClick={() => setHoja({ k: 'editAct', act: actDetalle })} />}
             cabecera={
               <>
@@ -272,7 +278,22 @@ export function Huchas({ objetivos, activos, apartados }: Props) {
           extra={<Chips valor={activoElegido} opciones={activos.map((a) => ({ id: a.id, nombre: a.nombre, color: a.color }))} onChange={setActivoElegido} />}
           onGuardar={(i, f, n) => apartar(huchaActivo(activoElegido), 'aporte', i, f, n)} onCerrar={() => setHoja(null)} />
       )}
-      {hoja?.k === 'venta' && <PantallaVenta activos={activos} apartados={apartados} activoInicial={hoja.activo} onCerrar={() => setHoja(null)} />}
+      {hoja?.k === 'venta' && <PantallaVenta activos={activos} apartados={apartados} activoInicial={hoja.activo} venta={hoja.ap} onCerrar={() => setHoja(null)} />}
+      {hoja?.k === 'editAp' && (() => {
+        const a = hoja.ap
+        const pago = a.tipo === 'pago'
+        const titulo = pago ? 'Editar pago a Hacienda' : a.tipo === 'retirada' ? 'Editar lo sacado' : 'Editar lo aportado'
+        return (
+          <HojaCantidad titulo={titulo} color={pago ? 'rojo' : a.tipo === 'retirada' ? 'azul' : 'verde'} listo={!pago || !!concepto}
+            inicial={{ importe: a.importe, fecha: a.fecha, nota: a.nota }}
+            subtitulo={pago ? 'Su gasto «Impuestos» en DOME cambia a la vez' : undefined}
+            extra={pago ? <Chips valor={concepto} opciones={CONCEPTOS.map((c) => ({ ...c, color: COLOR_IMP }))} onChange={setConcepto} /> : undefined}
+            textoBorrar={a.movimiento ? 'También se borrará el gasto «Impuestos» que creó.' : undefined}
+            onBorrar={() => borrarApartado(a.id)}
+            onGuardar={(i, f, n) => editarApartado(a.id, { importe: i, fecha: f, nota: n, ...(pago ? { concepto: concepto as Concepto } : {}) })}
+            onCerrar={() => setHoja(null)} />
+        )
+      })()}
       {hoja?.k === 'editObj' && <EditorObjetivo objetivo={hoja.obj} vacio={!hoja.obj || saldo(huchaObjetivo(hoja.obj.id)) === 0} onCerrar={(borrado) => { setHoja(null); if (borrado) setDetalle(null) }} />}
       {hoja?.k === 'editAct' && <EditorActivo activo={hoja.act} apartados={apartados} onCerrar={(borrado) => { setHoja(null); if (borrado) setDetalle(null) }} />}
     </div>
@@ -314,16 +335,16 @@ function ResumenAnios({ aps }: { aps: Apartado[] }) {
   )
 }
 
-/** Pantalla de detalle de una hucha: cabecera + historial (tocar un apunte para borrarlo) */
-function Detalle({ titulo, aps, cabecera, pie, derecha, onCerrar }: {
+/** Pantalla de detalle de una hucha: cabecera + historial (tocar un apunte para corregirlo o borrarlo) */
+function Detalle({ titulo, aps, cabecera, pie, derecha, onEditar, onCerrar }: {
   titulo: string
   aps: Apartado[]
   cabecera: React.ReactNode
   pie: React.ReactNode
   derecha?: React.ReactNode
+  onEditar: (a: Apartado) => void
   onCerrar: () => void
 }) {
-  const [borrar, setBorrar] = useState<Apartado | null>(null)
   const orden = [...aps].sort((a, b) => (a.fecha === b.fecha ? b.creado - a.creado : a.fecha < b.fecha ? 1 : -1))
   return (
     <Pantalla titulo={titulo} onCerrar={onCerrar} derecha={derecha} pie={pie}>
@@ -333,19 +354,10 @@ function Detalle({ titulo, aps, cabecera, pie, derecha, onCerrar }: {
         <p className="rounded-3xl bg-tarjeta p-6 text-center text-[15px] text-suave">Todavía no hay movimientos.</p>
       ) : (
         <div className="overflow-hidden rounded-3xl bg-tarjeta">
-          {orden.map((a) => <FilaApartado key={a.id} a={a} onClick={() => a.tipo !== 'previo' && setBorrar(a)} />)}
+          {orden.map((a) => <FilaApartado key={a.id} a={a} onClick={() => onEditar(a)} />)}
         </div>
       )}
-      <p className="mt-2 px-1 text-[12px] text-suave">Toca un apunte para borrarlo si te equivocaste.</p>
-      {borrar && (
-        <Dialogo
-          titulo="¿Borrar este apunte?"
-          texto={borrar.movimiento ? 'También se borrará el movimiento que creó (gasto o ingreso).' : 'El dinero volverá a contar como antes.'}
-          confirmar="Borrar" peligro
-          onConfirmar={async () => { await borrarApartado(borrar.id); setBorrar(null) }}
-          onCancelar={() => setBorrar(null)}
-        />
-      )}
+      <p className="mt-2 px-1 text-[12px] text-suave">Toca un apunte para corregirlo o borrarlo.</p>
     </Pantalla>
   )
 }

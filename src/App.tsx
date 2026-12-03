@@ -124,7 +124,7 @@ export default function App() {
       {vinculado && (
         <Dialogo
           titulo="Viene de una hucha"
-          texto={<>Este movimiento se creó desde <b className="text-texto">Huchas</b> ({vinculado.nota}). Para cambiarlo, bórralo y vuelve a apuntarlo allí. Si lo borras, también se borra el apunte de la hucha.</>}
+          texto={<>Este movimiento se creó desde <b className="text-texto">Huchas</b> ({vinculado.nota}). Para corregirlo, ve a Huchas y toca el apunte en su historial. Si lo borras aquí, también se borra el apunte de la hucha.</>}
           confirmar="Borrar"
           peligro
           onConfirmar={async () => { await borrarMovimiento(vinculado.id); setVinculado(null) }}

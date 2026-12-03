@@ -90,7 +90,7 @@ export async function pagarHacienda(importe: number, fecha: string, concepto: Co
     await db.apartados.add({ id: idA, hucha: HUCHA_IMPUESTOS, tipo: 'pago', importe, fecha, concepto, movimiento: idM, creado: ahora, ...(n ? { nota: n } : {}) })
     await db.movimientos.add({
       id: idM, cuenta: 'dome', tipo: 'gasto', importe, categoria: cat?.id ?? '', fecha,
-      nota: n ? `${concepto} · ${n}` : `Pago ${concepto}`, apartado: idA, creado: ahora, editado: ahora,
+      nota: notaPago(concepto, n), apartado: idA, creado: ahora, editado: ahora,
     })
   })
 }
@@ -103,29 +103,35 @@ export async function pagarHacienda(importe: number, fecha: string, concepto: Co
 export async function venderInversion(activo: string, recibido: number, ganancia: number, fecha: string, nota?: string) {
   const n = nota?.trim()
   const idA = nuevoId()
-  const idM = `venta-${idA}`
   await db.transaction('rw', db.apartados, db.movimientos, db.categorias, db.activos, async () => {
-    const ahora = Date.now()
-    const act = await db.activos.get(activo)
-    const nombre = act?.nombre ?? 'Inversión'
-    const cuenta = act?.cuenta ?? 'personal'
-    let movimiento: string | undefined
-    if (ganancia !== 0) {
-      const esGanancia = ganancia > 0
-      const cat = esGanancia
-        ? await categoriaAsegurada(cuenta, 'ingreso', 'inversiones', 'Inversiones', COLORES.verde)
-        : await categoriaAsegurada(cuenta, 'gasto', 'perdidas-inversion', 'Pérdidas inversión', COLORES.gris)
-      await db.movimientos.add({
-        id: idM, cuenta, tipo: esGanancia ? 'ingreso' : 'gasto', importe: Math.abs(ganancia),
-        categoria: cat?.id ?? '', fecha, nota: `Venta ${nombre}${esGanancia ? '' : ' (pérdida)'}`, apartado: idA, creado: ahora, editado: ahora,
-      })
-      movimiento = idM
-    }
+    const movimiento = await movimientoVenta(idA, activo, ganancia, fecha)
     await db.apartados.add({
-      id: idA, hucha: huchaActivo(activo), tipo: 'venta', importe: recibido, ganancia, fecha, creado: ahora,
+      id: idA, hucha: huchaActivo(activo), tipo: 'venta', importe: recibido, ganancia, fecha, creado: Date.now(),
       ...(movimiento ? { movimiento } : {}), ...(n ? { nota: n } : {}),
     })
   })
+}
+
+/**
+ * Apunta la ganancia (ingreso "Inversiones") o la pérdida (gasto "Pérdidas inversión") de una venta,
+ * en la cuenta del activo. Sin ganancia ni pérdida no hay movimiento. Devuelve su id.
+ */
+async function movimientoVenta(idA: string, activo: string, ganancia: number, fecha: string) {
+  if (ganancia === 0) return undefined
+  const act = await db.activos.get(activo)
+  const nombre = act?.nombre ?? 'Inversión'
+  const cuenta = act?.cuenta ?? 'personal'
+  const esGanancia = ganancia > 0
+  const cat = esGanancia
+    ? await categoriaAsegurada(cuenta, 'ingreso', 'inversiones', 'Inversiones', COLORES.verde)
+    : await categoriaAsegurada(cuenta, 'gasto', 'perdidas-inversion', 'Pérdidas inversión', COLORES.gris)
+  const id = `venta-${idA}`
+  const ahora = Date.now()
+  await db.movimientos.put({
+    id, cuenta, tipo: esGanancia ? 'ingreso' : 'gasto', importe: Math.abs(ganancia),
+    categoria: cat?.id ?? '', fecha, nota: `Venta ${nombre}${esGanancia ? '' : ' (pérdida)'}`, apartado: idA, creado: ahora, editado: ahora,
+  })
+  return id
 }
 
 /**
@@ -142,6 +148,42 @@ async function categoriaAsegurada(cuenta: CuentaId, tipo: Tipo, clave: string, n
   }
   await db.categorias.add(nueva)
   return nueva
+}
+
+// ───────────── Editar apuntes ─────────────
+
+const notaPago = (concepto: Concepto, n?: string) => (n ? `${concepto} · ${n}` : `Pago ${concepto}`)
+
+/**
+ * Cambia importe, fecha y nota de un apunte (aportado, sacado o pago a Hacienda).
+ * Si es un pago, su gasto "Impuestos" cambia a la vez: nunca quedan descuadrados.
+ */
+export async function editarApartado(id: string, d: { importe: number; fecha: string; nota?: string; concepto?: Concepto }) {
+  const n = d.nota?.trim()
+  await db.transaction('rw', db.apartados, db.movimientos, async () => {
+    const a = await db.apartados.get(id)
+    if (!a || a.tipo === 'venta' || a.tipo === 'previo') return
+    const { nota: _n, ...resto } = a
+    const concepto = a.tipo === 'pago' ? d.concepto ?? a.concepto : undefined
+    await db.apartados.put({ ...resto, importe: d.importe, fecha: d.fecha, ...(concepto ? { concepto } : {}), ...(n ? { nota: n } : {}) })
+    if (a.movimiento && concepto) {
+      await db.movimientos.update(a.movimiento, { importe: d.importe, fecha: d.fecha, nota: notaPago(concepto, n), editado: Date.now() })
+    }
+  })
+}
+
+/** Corrige una venta. Su ingreso/gasto se rehace (puede pasar de ganancia a pérdida, o desaparecer si queda a 0). */
+export async function editarVenta(id: string, recibido: number, ganancia: number, fecha: string, nota?: string) {
+  const n = nota?.trim()
+  await db.transaction('rw', db.apartados, db.movimientos, db.categorias, db.activos, async () => {
+    const a = await db.apartados.get(id)
+    if (!a || a.tipo !== 'venta') return
+    if (a.movimiento) await db.movimientos.delete(a.movimiento)
+    const activo = a.hucha.slice('inv:'.length)
+    const movimiento = await movimientoVenta(id, activo, ganancia, fecha)
+    const { nota: _n, movimiento: _m, ...resto } = a
+    await db.apartados.put({ ...resto, importe: recibido, ganancia, fecha, ...(movimiento ? { movimiento } : {}), ...(n ? { nota: n } : {}) })
+  })
 }
 
 /** Borra un apunte de hucha y, si creó un movimiento, también ese movimiento. */
