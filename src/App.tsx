@@ -32,7 +32,7 @@ const PESTANAS: { id: Pestana; nombre: string; Icono: typeof House }[] = [
 
 export default function App() {
   const { cargado, cuentas, categorias, movimientos, reglas, objetivos, activos, apartados } = useDatos()
-  const reservas = calcularReservas(apartados)
+  const reservas = calcularReservas(apartados, objetivos)
   const [vinculado, setVinculado] = useState<Movimiento | null>(null)
   const [pestana, setPestana] = useState<Pestana>('inicio')
   const [mes, setMes] = useState(mesActual())

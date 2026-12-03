@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ArrowDownToLine, ArrowUpFromLine, History, Landmark, Pencil, Plus, TrendingUp } from 'lucide-react'
-import type { Activo, Apartado, Concepto, Objetivo } from '../db/types'
+import type { Activo, Apartado, Concepto, CuentaId, Objetivo } from '../db/types'
 import {
   HUCHA_IMPUESTOS, agruparPorHucha, apartar, borrarApartado, costeVenta, huchaActivo, huchaObjetivo, pagarHacienda, saldoHucha,
 } from '../db/huchas'
@@ -33,7 +33,7 @@ const CONCEPTOS: { id: Concepto; nombre: string }[] = [
   { id: 'IVA', nombre: 'IVA' }, { id: 'IRPF', nombre: 'IRPF' }, { id: 'Otro', nombre: 'Otro' },
 ]
 
-/** Pestaña Huchas: impuestos (DOME), objetivos de ahorro e inversiones (Personal). */
+/** Pestaña Huchas: impuestos (DOME), objetivos de ahorro (Personal o DOME) e inversiones (Personal). */
 export function Huchas({ objetivos, activos, apartados }: Props) {
   const [hoja, setHoja] = useState<Hoja | null>(null)
   const [detalle, setDetalle] = useState<string | null>(null)
@@ -47,7 +47,8 @@ export function Huchas({ objetivos, activos, apartados }: Props) {
   const anio = hoy().slice(0, 4)
   const pagadoAnio = (c: Concepto) =>
     lista(HUCHA_IMPUESTOS).filter((a) => a.tipo === 'pago' && a.concepto === c && a.fecha.startsWith(anio)).reduce((s, a) => s + a.importe, 0)
-  const totalObjetivos = objetivos.reduce((s, o) => s + Math.max(0, saldo(huchaObjetivo(o.id))), 0)
+  const totalObjetivos = (c: CuentaId) => objetivos.filter((o) => o.cuenta === c).reduce((s, o) => s + Math.max(0, saldo(huchaObjetivo(o.id))), 0)
+  const nombreCuenta = (c: CuentaId) => (c === 'dome' ? 'DOME' : 'Personal')
   const totalInvertido = activos.reduce((s, a) => s + Math.max(0, saldo(huchaActivo(a.id))), 0)
   const gananciaRealizada = (aps: Apartado[]) => aps.filter((a) => a.tipo === 'venta').reduce((s, a) => s + (a.ganancia ?? 0), 0)
   const gananciaTotal = activos.reduce((s, a) => s + gananciaRealizada(lista(huchaActivo(a.id))), 0)
@@ -89,8 +90,13 @@ export function Huchas({ objetivos, activos, apartados }: Props) {
       </section>
 
       {/* ───── Objetivos ───── */}
-      <Titulo>Objetivos de ahorro · Personal</Titulo>
-      {objetivos.length > 0 && <p className="num -mt-1 mb-2 px-1 text-[14px] text-suave">Total en objetivos: <b className="text-texto">{eur(totalObjetivos)}</b></p>}
+      <Titulo>Objetivos de ahorro</Titulo>
+      {objetivos.length > 0 && (
+        <p className="num -mt-1 mb-2 px-1 text-[14px] text-suave">
+          {(['personal', 'dome'] as const).filter((c) => objetivos.some((o) => o.cuenta === c))
+            .map((c) => <span key={c} className="mr-3 inline-block">{nombreCuenta(c)}: <b className="text-texto">{eur(totalObjetivos(c))}</b></span>)}
+        </p>
+      )}
       <div className="space-y-3">
         {objetivos.map((o) => {
           const s = saldo(huchaObjetivo(o.id))
@@ -100,7 +106,10 @@ export function Huchas({ objetivos, activos, apartados }: Props) {
               <span className="flex items-center gap-3">
                 <IconoCategoria icono={o.icono} color={o.color} size={44} />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[16px] font-semibold">{o.nombre}</span>
+                  <span className="flex items-center gap-2">
+                    <span className="truncate text-[16px] font-semibold">{o.nombre}</span>
+                    <span className="shrink-0 rounded-full bg-elevado px-2 py-0.5 text-[11px] font-semibold text-suave">{nombreCuenta(o.cuenta)}</span>
+                  </span>
                   <span className="num block text-[13px] text-suave">{eur(s)} de {eur(o.meta, { decimals: false })}</span>
                 </span>
                 <span className="num text-[20px] font-bold" style={{ color: o.color }}>{pct}%</span>
@@ -243,7 +252,7 @@ export function Huchas({ objetivos, activos, apartados }: Props) {
         const aportar = hoja.tipo === 'aporte'
         return (
           <HojaCantidad titulo={aportar ? `Aportar a ${o?.nombre ?? ''}` : `Sacar de ${o?.nombre ?? ''}`} color={aportar ? 'verde' : 'azul'}
-            subtitulo={aportar ? 'Pasa de tu disponible de Personal al objetivo' : 'Vuelve a tu disponible de Personal'}
+            subtitulo={`${aportar ? 'Pasa de tu disponible de' : 'Vuelve a tu disponible de'} ${nombreCuenta(o?.cuenta ?? 'personal')}${aportar ? ' al objetivo' : ''}`}
             onGuardar={(i, f, n) => apartar(huchaObjetivo(hoja.id), hoja.tipo, i, f, n)} onCerrar={() => setHoja(null)} />
         )
       })()}
@@ -254,7 +263,7 @@ export function Huchas({ objetivos, activos, apartados }: Props) {
           onGuardar={(i, f, n) => apartar(huchaActivo(activoElegido), 'aporte', i, f, n)} onCerrar={() => setHoja(null)} />
       )}
       {hoja?.k === 'venta' && <PantallaVenta activos={activos} apartados={apartados} activoInicial={hoja.activo} onCerrar={() => setHoja(null)} />}
-      {hoja?.k === 'editObj' && <EditorObjetivo objetivo={hoja.obj} onCerrar={(borrado) => { setHoja(null); if (borrado) setDetalle(null) }} />}
+      {hoja?.k === 'editObj' && <EditorObjetivo objetivo={hoja.obj} vacio={!hoja.obj || saldo(huchaObjetivo(hoja.obj.id)) === 0} onCerrar={(borrado) => { setHoja(null); if (borrado) setDetalle(null) }} />}
       {hoja?.k === 'editAct' && <EditorActivo activo={hoja.act} apartados={apartados} onCerrar={(borrado) => { setHoja(null); if (borrado) setDetalle(null) }} />}
     </div>
   )

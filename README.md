@@ -95,6 +95,10 @@ Stack: Vite + React + TypeScript + Tailwind, `vite-plugin-pwa` (service worker) 
 - **Disponible** = saldo − lo apartado en huchas (objetivos, impuestos, inversiones).
 - **Apartar / aportar** a una hucha baja el disponible pero no el saldo. **Sacar** de un
   objetivo lo devuelve al disponible.
+- Cada **objetivo de ahorro** es de una cuenta (Personal o DOME): aportar baja el disponible de
+  esa cuenta. La cuenta solo se puede cambiar con el objetivo a 0 €, para que el dinero no
+  cambie de cuenta sin un movimiento que lo explique. Los objetivos creados antes de esta
+  opción pasaron a Personal.
 - **Pagado a Hacienda** baja la hucha y crea el gasto "Impuestos" en DOME: el saldo baja y el
   disponible no cambia. Si pagas más de lo apartado, la diferencia sale del disponible.
 - **Ya invertido antes de empezar** suma al saldo de Personal y a la hucha del activo (no toca
@@ -124,6 +128,8 @@ Stack: Vite + React + TypeScript + Tailwind, `vite-plugin-pwa` (service worker) 
 - Cuentas: **Personal** y **DOME**, con categorías propias para cada una. **Suscripciones**
   existe en las dos: en Personal para ocio (Netflix, Spotify…) y en DOME para apps de trabajo
   (Claude, Adobe…).
+- **Objetivos por cuenta**: al crear un objetivo se elige si el dinero sale de Personal o de
+  DOME (por ejemplo, una máquina nueva para el estudio).
 - **Empezar de cero**: no se importa el historial de la app anterior. Cada cuenta arranca con
   su saldo inicial real del banco. Las inversiones ya hechas se añadirán en la fase 3 como
   "ya invertido antes de empezar".

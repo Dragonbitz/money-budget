@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { Activo, Apartado, Objetivo } from '../db/types'
+import type { Activo, Apartado, CuentaId, Objetivo } from '../db/types'
 import { borrarActivo, borrarObjetivo, costeVenta, guardarActivo, guardarObjetivo, huchaActivo, saldoHucha, venderInversion } from '../db/huchas'
 import { COLORES } from '../db/semilla'
 import { hoy } from '../lib/dates'
@@ -22,7 +22,8 @@ function BotonesPie({ puedeBorrar, valido, onBorrar, onGuardar }: { puedeBorrar:
 }
 
 /** Crear o editar un objetivo de ahorro */
-export function EditorObjetivo({ objetivo, onCerrar }: { objetivo?: Objetivo; onCerrar: (borrado?: boolean) => void }) {
+export function EditorObjetivo({ objetivo, vacio, onCerrar }: { objetivo?: Objetivo; vacio: boolean; onCerrar: (borrado?: boolean) => void }) {
+  const [cuenta, setCuenta] = useState<CuentaId>(objetivo?.cuenta ?? 'personal')
   const [nombre, setNombre] = useState(objetivo?.nombre ?? '')
   const [meta, setMeta] = useState(objetivo ? aTexto(objetivo.meta) : '')
   const [icono, setIcono] = useState(objetivo?.icono ?? 'avion')
@@ -33,7 +34,7 @@ export function EditorObjetivo({ objetivo, onCerrar }: { objetivo?: Objetivo; on
   return (
     <Pantalla titulo={objetivo ? 'Editar objetivo' : 'Nuevo objetivo'} onCerrar={() => onCerrar()} z={60}
       pie={<BotonesPie puedeBorrar={!!objetivo} valido={valido} onBorrar={() => setBorrando(true)}
-        onGuardar={async () => { await guardarObjetivo({ id: objetivo?.id, nombre, meta: leerImporte(meta), icono, color }); onCerrar() }} />}
+        onGuardar={async () => { await guardarObjetivo({ id: objetivo?.id, cuenta, nombre, meta: leerImporte(meta), icono, color }); onCerrar() }} />}
     >
       <div className="mt-4 flex justify-center"><IconoCategoria icono={icono} color={color} size={72} /></div>
       <Campo etiqueta="Nombre">
@@ -41,6 +42,15 @@ export function EditorObjetivo({ objetivo, onCerrar }: { objetivo?: Objetivo; on
           className="h-12 w-full bg-transparent text-[17px] outline-none placeholder:text-suave" />
       </Campo>
       <CampoImporte etiqueta="Meta" valor={meta} onChange={setMeta} />
+      <Titulo>¿De qué cuenta sale el dinero?</Titulo>
+      {vacio ? (
+        <Segmentos valor={cuenta} opciones={[{ id: 'personal', nombre: 'Personal' }, { id: 'dome', nombre: 'DOME' }]} onChange={setCuenta} />
+      ) : (
+        <p className="rounded-2xl bg-tarjeta px-4 py-3 text-[14px] leading-snug text-suave">
+          <b className="text-texto">{cuenta === 'dome' ? 'DOME' : 'Personal'}</b>. Para cambiarla, primero saca todo el dinero del objetivo
+          (si no, ese dinero cambiaría de cuenta sin que ningún movimiento lo explique).
+        </p>
+      )}
       <Titulo>Color</Titulo>
       <SelectorColor valor={color} onChange={setColor} />
       <Titulo>Icono</Titulo>

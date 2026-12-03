@@ -77,9 +77,11 @@ export interface Generado {
   mes: string
 }
 
-/** Objetivo de ahorro (cuenta Personal): viaje, ordenador… */
+/** Objetivo de ahorro: viaje, ordenador, máquina nueva para el estudio… */
 export interface Objetivo {
   id: string
+  /** Cuenta de la que sale el dinero que aportas */
+  cuenta: CuentaId
   nombre: string
   /** Importe meta en céntimos */
   meta: number

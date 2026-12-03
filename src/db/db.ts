@@ -66,6 +66,25 @@ db.version(4).stores({
   apartados: 'id, hucha, fecha',
 })
 
+// Versión 5: cada objetivo pertenece a una cuenta (los que ya existían, a Personal).
+db.version(5)
+  .stores({
+    cuentas: 'id',
+    categorias: 'id, cuenta, [cuenta+tipo]',
+    movimientos: 'id, cuenta, fecha, [cuenta+fecha], categoria, transferencia, regla',
+    ajustes: 'clave',
+    reglas: 'id',
+    generados: 'clave, regla',
+    objetivos: 'id',
+    activos: 'id',
+    apartados: 'id, hucha, fecha',
+  })
+  .upgrade((tx) =>
+    tx.table('objetivos').toCollection().modify((o: { cuenta?: string }) => {
+      o.cuenta ??= 'personal'
+    }),
+  )
+
 // La primera vez que se abre la app, se rellenan las cuentas y categorías por defecto.
 db.on('populate', async (tx) => {
   await tx.table('cuentas').bulkAdd(CUENTAS)

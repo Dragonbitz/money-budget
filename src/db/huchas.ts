@@ -37,20 +37,21 @@ export function agruparPorHucha(aps: Apartado[]) {
 }
 
 export interface Reservas {
-  /** Apartado en la hucha de impuestos (DOME) */
+  /** Apartado en DOME: hucha de impuestos + objetivos de DOME */
   dome: number
-  /** Apartado en objetivos + inversiones (Personal) */
+  /** Apartado en Personal: objetivos de Personal + inversiones */
   personal: number
   /** "Ya invertido antes de empezar": suma al saldo de Personal */
   previoPersonal: number
 }
 
 /** Lo apartado en huchas hasta hoy, por cuenta. Una hucha nunca resta en negativo. */
-export function calcularReservas(aps: Apartado[], h = hoy()): Reservas {
+export function calcularReservas(aps: Apartado[], objetivos: Pick<Objetivo, 'id' | 'cuenta'>[] = [], h = hoy()): Reservas {
   const r: Reservas = { dome: 0, personal: 0, previoPersonal: 0 }
+  const cuentaObj = new Map(objetivos.map((o) => [huchaObjetivo(o.id), o.cuenta]))
   for (const [hucha, lista] of agruparPorHucha(aps.filter((a) => a.fecha <= h))) {
     const s = Math.max(0, saldoHucha(lista))
-    if (hucha === HUCHA_IMPUESTOS) r.dome += s
+    if (hucha === HUCHA_IMPUESTOS || cuentaObj.get(hucha) === 'dome') r.dome += s
     else r.personal += s
     for (const a of lista) if (a.tipo === 'previo') r.previoPersonal += a.importe
   }
@@ -137,10 +138,13 @@ export async function borrarApartado(id: string) {
 
 // Objetivos
 
-export async function guardarObjetivo(o: Pick<Objetivo, 'nombre' | 'meta' | 'icono' | 'color'> & { id?: string }) {
+export async function guardarObjetivo(o: Pick<Objetivo, 'cuenta' | 'nombre' | 'meta' | 'icono' | 'color'> & { id?: string }) {
   const previo = o.id ? await db.objetivos.get(o.id) : undefined
   const orden = previo?.orden ?? (await db.objetivos.count())
-  await db.objetivos.put({ id: previo?.id ?? nuevoId(), nombre: o.nombre.trim(), meta: o.meta, icono: o.icono, color: o.color, orden, creado: previo?.creado ?? Date.now() })
+  // La cuenta solo cambia si el objetivo está vacío (si no, el dinero cambiaría de cuenta sin explicación)
+  const vacio = !previo || saldoHucha(await db.apartados.where('hucha').equals(huchaObjetivo(previo.id)).toArray()) === 0
+  const cuenta = vacio ? o.cuenta : previo.cuenta
+  await db.objetivos.put({ id: previo?.id ?? nuevoId(), cuenta, nombre: o.nombre.trim(), meta: o.meta, icono: o.icono, color: o.color, orden, creado: previo?.creado ?? Date.now() })
 }
 
 /** Borra el objetivo y su historial: el dinero apartado vuelve al disponible. */
