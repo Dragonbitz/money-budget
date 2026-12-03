@@ -100,13 +100,18 @@ Stack: Vite + React + TypeScript + Tailwind, `vite-plugin-pwa` (service worker) 
   lo aportado sale de la hucha y la ganancia entra como ingreso (o la pérdida como gasto).
 - **Pagado a Hacienda** con concepto (**IVA, IRPF u Otro**): baja la hucha y crea a la vez el
   gasto en la categoría Impuestos de DOME, sin duplicar.
-- Cuentas: **Personal** y **DOME**, con categorías propias para cada una.
+- Cuentas: **Personal** y **DOME**, con categorías propias para cada una. **Suscripciones**
+  existe en las dos: en Personal para ocio (Netflix, Spotify…) y en DOME para apps de trabajo
+  (Claude, Adobe…).
+- **Empezar de cero**: no se importa el historial de la app anterior. Cada cuenta arranca con
+  su saldo inicial real del banco. Las inversiones ya hechas se añadirán en la fase 3 como
+  "ya invertido antes de empezar".
 
 ## Estado
 
 - [x] Fase 1: app instalable, cuentas, categorías, añadir/editar/borrar movimientos,
       inicio con resumen por cuenta, saldo inicial, copia de seguridad.
-- [ ] Fase 2: categorías editables, gastos fijos automáticos, salario del estudio, rodajes,
-      importar los datos de la app anterior.
-- [ ] Fase 3: objetivos de ahorro, hucha de impuestos (IVA/IRPF), hucha de inversiones.
+- [ ] Fase 2: categorías editables, gastos fijos automáticos, salario del estudio, rodajes.
+- [ ] Fase 3: objetivos de ahorro, hucha de impuestos (IVA/IRPF), hucha de inversiones
+      (con lo ya invertido antes de empezar).
 - [ ] Fase 4: estadísticas y pulido.

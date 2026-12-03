@@ -18,6 +18,26 @@ db.version(1).stores({
   ajustes: 'clave',
 })
 
+// Versión 2: en DOME, "Plataformas" pasa a llamarse "Suscripciones" (apps de trabajo).
+// Se aplica sola en el iPhone al actualizar, sin tocar tus movimientos.
+db.version(2)
+  .stores({
+    cuentas: 'id',
+    categorias: 'id, cuenta, [cuenta+tipo]',
+    movimientos: 'id, cuenta, fecha, [cuenta+fecha], categoria, transferencia, regla',
+    ajustes: 'clave',
+  })
+  .upgrade(async (tx) => {
+    await tx
+      .table('categorias')
+      .where('cuenta')
+      .anyOf('dome', 'personal')
+      .modify((c: { cuenta: string; nombre: string; clave?: string }) => {
+        if (c.cuenta === 'dome' && c.nombre === 'Plataformas') c.nombre = 'Suscripciones'
+        if (c.nombre === 'Suscripciones') c.clave = 'suscripciones'
+      })
+  })
+
 // La primera vez que se abre la app, se rellenan las cuentas y categorías por defecto.
 db.on('populate', async (tx) => {
   await tx.table('cuentas').bulkAdd(CUENTAS)
