@@ -1,4 +1,5 @@
 import type { CuentaId, Movimiento } from './types'
+import type { Reservas } from './huchas'
 import { hoy, mesDe } from '../lib/dates'
 
 export interface Resumen {
@@ -6,11 +7,13 @@ export interface Resumen {
   gastosMes: number
   /** Todo el dinero de la cuenta: ingresos − gastos hasta hoy (incluye el saldo inicial) */
   saldo: number
-  /** Lo que puedes gastar: saldo − lo apartado en huchas (las huchas llegan en la fase 3) */
+  /** Lo que puedes gastar: saldo − lo apartado en huchas */
   disponible: number
+  /** Lo apartado en huchas de esta cuenta */
+  apartado: number
 }
 
-export function resumenCuenta(movs: Movimiento[], cuenta: CuentaId | 'todas', mes: string): Resumen {
+export function resumenCuenta(movs: Movimiento[], cuenta: CuentaId | 'todas', mes: string, res?: Reservas): Resumen {
   const h = hoy()
   let ingresosMes = 0, gastosMes = 0, saldo = 0
   for (const m of movs) {
@@ -25,5 +28,9 @@ export function resumenCuenta(movs: Movimiento[], cuenta: CuentaId | 'todas', me
       else gastosMes += m.importe
     }
   }
-  return { ingresosMes, gastosMes, saldo, disponible: saldo }
+  const r = res ?? { dome: 0, personal: 0, previoPersonal: 0 }
+  // Lo invertido antes de empezar también es tuyo: suma al saldo de Personal (y está en su hucha)
+  if (cuenta !== 'dome') saldo += r.previoPersonal
+  const apartado = cuenta === 'dome' ? r.dome : cuenta === 'personal' ? r.personal : r.dome + r.personal
+  return { ingresosMes, gastosMes, saldo, disponible: saldo - apartado, apartado }
 }

@@ -83,13 +83,25 @@ Stack: Vite + React + TypeScript + Tailwind, `vite-plugin-pwa` (service worker) 
 | `src/components/GastosFijos.tsx` | Lista y editor de gastos fijos |
 | `src/components/EditorCategorias.tsx` | Crear, renombrar, ordenar y borrar categorías |
 | `src/components/HojaSueldo.tsx` | Pasar dinero de DOME a Personal |
+| `src/db/huchas.ts` | Huchas: cálculos (saldo de cada hucha, reservas) y acciones |
+| `src/screens/Huchas.tsx` | Pestaña Huchas: Hacienda, objetivos e inversiones |
+| `src/components/EditoresHuchas.tsx` | Editores de objetivo y activo, y pantalla de venta |
 | `src/components/HojaMovimiento.tsx` | Añadir/editar gasto o ingreso |
 | `src/lib/money.ts` | Formato `1.234,56 €` (el dinero se guarda en céntimos) |
 
 ### Reglas de cálculo
 
 - **Saldo** = ingresos − gastos hasta hoy (incluye el saldo inicial).
-- **Disponible** = saldo − lo apartado en huchas (objetivos, impuestos, inversiones; fase 3).
+- **Disponible** = saldo − lo apartado en huchas (objetivos, impuestos, inversiones).
+- **Apartar / aportar** a una hucha baja el disponible pero no el saldo. **Sacar** de un
+  objetivo lo devuelve al disponible.
+- **Pagado a Hacienda** baja la hucha y crea el gasto "Impuestos" en DOME: el saldo baja y el
+  disponible no cambia. Si pagas más de lo apartado, la diferencia sale del disponible.
+- **Ya invertido antes de empezar** suma al saldo de Personal y a la hucha del activo (no toca
+  el disponible).
+- **Venta**: sale de la hucha lo que pusiste (recibido − ganancia), la ganancia entra como
+  ingreso "Inversiones" (o la pérdida como gasto "Pérdidas inversión"). El disponible sube en
+  lo recibido. Borrar ese ingreso/gasto desde Movimientos borra también la venta.
 - El **saldo inicial** suma al saldo pero no cuenta como ingreso del mes.
 - En el total conjunto, el **salario del estudio** (transferencia) no cuenta doble.
 - **Sueldo** = dos movimientos con la misma `transferencia` (gasto "Sueldo" en DOME e ingreso
@@ -122,6 +134,7 @@ Stack: Vite + React + TypeScript + Tailwind, `vite-plugin-pwa` (service worker) 
       inicio con resumen por cuenta, saldo inicial, copia de seguridad.
 - [x] Fase 2: pestaña Categorías (reparto del mes y editor), gastos fijos automáticos,
       sueldo DOME → Personal (automático y puntual) y rodajes con nombre.
-- [ ] Fase 3: objetivos de ahorro, hucha de impuestos (IVA/IRPF), hucha de inversiones
-      (con lo ya invertido antes de empezar).
+- [x] Fase 3: pestaña Huchas con hucha de Hacienda (apartar y pagos IVA/IRPF/Otro con
+      resumen por año), objetivos de ahorro (aportar y sacar) e inversiones (aportar, vender
+      con ganancia o pérdida y "ya invertido antes de empezar"). Aviso de copia solo en Ajustes.
 - [ ] Fase 4: estadísticas y pulido.

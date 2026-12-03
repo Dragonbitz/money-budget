@@ -8,13 +8,19 @@ export function useDatos() {
   const categorias = useLiveQuery(() => db.categorias.toArray(), [])
   const movimientos = useLiveQuery(() => db.movimientos.toArray(), [])
   const reglas = useLiveQuery(() => db.reglas.toArray(), [])
-  const cargado = !!cuentas && !!categorias && !!movimientos && !!reglas
+  const objetivos = useLiveQuery(() => db.objetivos.orderBy('id').toArray(), [])
+  const activos = useLiveQuery(() => db.activos.toArray(), [])
+  const apartados = useLiveQuery(() => db.apartados.toArray(), [])
+  const cargado = !!cuentas && !!categorias && !!movimientos && !!reglas && !!objetivos && !!activos && !!apartados
   return {
     cargado,
     cuentas: ordenarCuentas(cuentas ?? []),
     categorias: categorias ?? [],
     movimientos: movimientos ?? [],
     reglas: reglas ?? [],
+    objetivos: [...(objetivos ?? [])].sort((a, b) => a.orden - b.orden),
+    activos: [...(activos ?? [])].sort((a, b) => a.orden - b.orden),
+    apartados: apartados ?? [],
   }
 }
 

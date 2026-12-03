@@ -3,7 +3,8 @@ import { ChevronDown, ChevronUp, Lock, Plus } from 'lucide-react'
 import type { Categoria, CuentaId, Tipo } from '../db/types'
 import { borrarCategoria, CLAVES_PROTEGIDAS, guardarCategoria, moverCategoria, usosCategoria } from '../db/acciones'
 import { COLORES } from '../db/semilla'
-import { ICONOS, Icono, IconoCategoria } from '../lib/icons'
+import { IconoCategoria } from '../lib/icons'
+import { SelectorColor, SelectorIcono, Titulo } from './Selectores'
 import { Pantalla, Segmentos } from './Pantalla'
 import { Dialogo } from './Dialogo'
 
@@ -110,27 +111,10 @@ function EditorCategoria({ categoria, cuenta, tipo, hermanas, onCerrar }: {
         {protegida && <p className="text-center text-[13px] text-suave">La usa el sueldo de DOME a Personal: se puede renombrar, pero no borrar.</p>}
       </div>
 
-      <h2 className="mb-2 mt-6 px-1 text-[13px] font-semibold uppercase tracking-wide text-suave">Color</h2>
-      <div className="grid grid-cols-6 gap-3 rounded-3xl bg-tarjeta p-4">
-        {Object.values(COLORES).map((c) => (
-          <button key={c} type="button" aria-label={`Color ${c}`} aria-pressed={c === color} onClick={() => setColor(c)}
-            className="pulsable mx-auto h-10 w-10 rounded-full"
-            style={{ background: c, boxShadow: c === color ? `0 0 0 3px #2a2a2d, 0 0 0 5px ${c}` : undefined }}
-          />
-        ))}
-      </div>
-
-      <h2 className="mb-2 mt-6 px-1 text-[13px] font-semibold uppercase tracking-wide text-suave">Icono</h2>
-      <div className="grid grid-cols-6 gap-2 rounded-3xl bg-tarjeta p-3">
-        {Object.keys(ICONOS).map((n) => (
-          <button key={n} type="button" aria-label={`Icono ${n}`} aria-pressed={n === icono} onClick={() => setIcono(n)}
-            className="pulsable flex aspect-square items-center justify-center rounded-2xl"
-            style={n === icono ? { background: `${color}33`, color } : { color: '#c7c7cc' }}
-          >
-            <Icono nombre={n} size={22} />
-          </button>
-        ))}
-      </div>
+      <Titulo>Color</Titulo>
+      <SelectorColor valor={color} onChange={setColor} />
+      <Titulo>Icono</Titulo>
+      <SelectorIcono valor={icono} color={color} onChange={setIcono} />
 
       {borrando && categoria && (
         <BorrarCategoria categoria={categoria} hermanas={hermanas.filter((h) => h.id !== categoria.id)} onHecho={onCerrar} onCancelar={() => setBorrando(false)} />

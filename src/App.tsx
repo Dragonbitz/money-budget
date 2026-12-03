@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ChartPie, House, List, Minus, Plus, Settings } from 'lucide-react'
+import { ChartPie, House, List, Minus, PiggyBank, Plus, Settings } from 'lucide-react'
 import { useRegisterSW } from 'virtual:pwa-register/react'
 import type { CuentaId, Movimiento, Tipo } from './db/types'
 import { useDatos } from './lib/datos'
@@ -11,8 +11,12 @@ import { HojaMovimiento } from './components/HojaMovimiento'
 import { HojaSueldo } from './components/HojaSueldo'
 import { Categorias } from './screens/Categorias'
 import { generarFijos } from './db/fijos'
+import { Huchas } from './screens/Huchas'
+import { calcularReservas } from './db/huchas'
+import { borrarMovimiento } from './db/acciones'
+import { Dialogo } from './components/Dialogo'
 
-type Pestana = 'inicio' | 'movimientos' | 'categorias' | 'ajustes'
+type Pestana = 'inicio' | 'movimientos' | 'categorias' | 'huchas' | 'ajustes'
 
 type Hoja =
   | { clase: 'mov'; tipo: Tipo; movimiento?: Movimiento; atajo?: { cuenta: CuentaId; clave: string } }
@@ -22,11 +26,14 @@ const PESTANAS: { id: Pestana; nombre: string; Icono: typeof House }[] = [
   { id: 'inicio', nombre: 'Inicio', Icono: House },
   { id: 'movimientos', nombre: 'Movimientos', Icono: List },
   { id: 'categorias', nombre: 'Categorías', Icono: ChartPie },
+  { id: 'huchas', nombre: 'Huchas', Icono: PiggyBank },
   { id: 'ajustes', nombre: 'Ajustes', Icono: Settings },
 ]
 
 export default function App() {
-  const { cargado, cuentas, categorias, movimientos, reglas } = useDatos()
+  const { cargado, cuentas, categorias, movimientos, reglas, objetivos, activos, apartados } = useDatos()
+  const reservas = calcularReservas(apartados)
+  const [vinculado, setVinculado] = useState<Movimiento | null>(null)
   const [pestana, setPestana] = useState<Pestana>('inicio')
   const [mes, setMes] = useState(mesActual())
   const [hoja, setHoja] = useState<Hoja | null>(null)
@@ -44,7 +51,7 @@ export default function App() {
     window.scrollTo({ top: 0 })
   }
   const editar = (m: Movimiento) =>
-    setHoja(m.transferencia ? { clase: 'sueldo', movimiento: m } : { clase: 'mov', tipo: m.tipo, movimiento: m })
+    m.apartado ? setVinculado(m) : setHoja(m.transferencia ? { clase: 'sueldo', movimiento: m } : { clase: 'mov', tipo: m.tipo, movimiento: m })
   // Importe propuesto al pasar dinero a Personal: el del sueldo automático, si existe
   const sueldoSugerido = reglas.find((r) => r.tipo === 'sueldo' && r.activa)?.importe
 
@@ -56,8 +63,8 @@ export default function App() {
         <div className="anim-entrar">
           {pestana === 'inicio' && (
             <Inicio
-              mes={mes} setMes={setMes} cuentas={cuentas} categorias={categorias} movimientos={movimientos}
-              onEditar={editar} onVerTodos={() => ir('movimientos')} onIrAjustes={() => ir('ajustes')}
+              mes={mes} setMes={setMes} cuentas={cuentas} categorias={categorias} movimientos={movimientos} reservas={reservas}
+              onEditar={editar} onVerTodos={() => ir('movimientos')}
               onSueldo={() => setHoja({ clase: 'sueldo' })}
               onRodaje={() => setHoja({ clase: 'mov', tipo: 'ingreso', atajo: { cuenta: 'personal', clave: 'rodajes' } })}
             />
@@ -68,6 +75,7 @@ export default function App() {
           {pestana === 'categorias' && (
             <Categorias mes={mes} setMes={setMes} cuentas={cuentas} categorias={categorias} movimientos={movimientos} onEditar={editar} />
           )}
+          {pestana === 'huchas' && <Huchas objetivos={objetivos} activos={activos} apartados={apartados} />}
           {pestana === 'ajustes' && <Ajustes cuentas={cuentas} categorias={categorias} movimientos={movimientos} reglas={reglas} />}
         </div>
       </main>
@@ -82,7 +90,7 @@ export default function App() {
             <Plus size={20} strokeWidth={2.75} /> Ingreso
           </button>
         </div>
-        <nav className="mt-1 grid grid-cols-4">
+        <nav className="mt-1 grid grid-cols-5">
           {PESTANAS.map(({ id, nombre, Icono }) => (
             <button
               key={id}
@@ -111,6 +119,17 @@ export default function App() {
       )}
       {hoja?.clase === 'sueldo' && (
         <HojaSueldo movimiento={hoja.movimiento} importeSugerido={sueldoSugerido} onCerrar={() => setHoja(null)} />
+      )}
+
+      {vinculado && (
+        <Dialogo
+          titulo="Viene de una hucha"
+          texto={<>Este movimiento se creó desde <b className="text-texto">Huchas</b> ({vinculado.nota}). Para cambiarlo, bórralo y vuelve a apuntarlo allí. Si lo borras, también se borra el apunte de la hucha.</>}
+          confirmar="Borrar"
+          peligro
+          onConfirmar={async () => { await borrarMovimiento(vinculado.id); setVinculado(null) }}
+          onCancelar={() => setVinculado(null)}
+        />
       )}
 
       <AvisoActualizacion />

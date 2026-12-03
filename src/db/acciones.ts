@@ -37,7 +37,13 @@ export async function borrarMovimiento(id: string) {
   const m = await db.movimientos.get(id)
   if (!m) return
   if (m.transferencia) await db.movimientos.where('transferencia').equals(m.transferencia).delete()
-  else await db.movimientos.delete(id)
+  else if (m.apartado) {
+    // Viene de una hucha (pago a Hacienda, venta): se borran los dos a la vez
+    await db.transaction('rw', db.movimientos, db.apartados, async () => {
+      await db.apartados.delete(m.apartado!)
+      await db.movimientos.delete(id)
+    })
+  } else await db.movimientos.delete(id)
 }
 
 function limpiar(d: DatosMovimiento) {

@@ -35,6 +35,8 @@ export interface Movimiento {
   transferencia?: string
   /** Fase 2: gasto fijo que lo generó */
   regla?: string
+  /** Viene de una hucha (pago a Hacienda, venta de inversión): se borra junto con ella */
+  apartado?: string
   /** Saldo inicial de la cuenta: cuenta para el saldo, pero no como ingreso del mes */
   inicial?: boolean
   creado: number
@@ -73,4 +75,53 @@ export interface Generado {
   clave: string
   regla: string
   mes: string
+}
+
+/** Objetivo de ahorro (cuenta Personal): viaje, ordenador… */
+export interface Objetivo {
+  id: string
+  nombre: string
+  /** Importe meta en céntimos */
+  meta: number
+  icono: string
+  color: string
+  orden: number
+  creado: number
+}
+
+/** Activo en el que inviertes (Bitcoin, una acción…) */
+export interface Activo {
+  id: string
+  nombre: string
+  icono: string
+  color: string
+  orden: number
+  creado: number
+}
+
+/**
+ * Movimiento de una hucha. hucha = "impuestos" | "obj:<id>" | "inv:<id>"
+ * - aporte: meter dinero (baja el disponible)
+ * - retirada: sacar dinero de un objetivo (vuelve al disponible)
+ * - pago: pago a Hacienda (baja la hucha y crea el gasto "Impuestos")
+ * - previo: ya invertido antes de empezar (suma al saldo y a la hucha)
+ * - venta: venta de una inversión (importe = lo recibido; ganancia = lo que dice el broker)
+ */
+export type TipoApartado = 'aporte' | 'retirada' | 'pago' | 'previo' | 'venta'
+export type Concepto = 'IVA' | 'IRPF' | 'Otro'
+
+export interface Apartado {
+  id: string
+  hucha: string
+  tipo: TipoApartado
+  importe: number
+  fecha: string
+  nota?: string
+  /** Solo pagos a Hacienda */
+  concepto?: Concepto
+  /** Solo ventas: ganancia (positiva) o pérdida (negativa), en céntimos */
+  ganancia?: number
+  /** Movimiento creado a la vez (gasto Impuestos, ingreso/gasto de inversión) */
+  movimiento?: string
+  creado: number
 }

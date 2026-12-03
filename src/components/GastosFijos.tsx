@@ -8,6 +8,7 @@ import { centimosATexto, eur, leerImporte } from '../lib/money'
 import { IconoCategoria } from '../lib/icons'
 import { Pantalla, Segmentos } from './Pantalla'
 import { Dialogo } from './Dialogo'
+import { Campo } from './Selectores'
 
 const NOMBRE_CUENTA: Record<CuentaId, string> = { personal: 'Personal', dome: 'DOME' }
 
@@ -200,14 +201,5 @@ function EditorRegla({ regla, categorias, onCerrar }: { regla?: Regla; categoria
         />
       )}
     </Pantalla>
-  )
-}
-
-function Campo({ etiqueta, children }: { etiqueta: string; children: React.ReactNode }) {
-  return (
-    <div className="mt-4 rounded-2xl bg-tarjeta px-4 pt-2">
-      <span className="text-[12px] font-semibold uppercase tracking-wide text-suave">{etiqueta}</span>
-      {children}
-    </div>
   )
 }
