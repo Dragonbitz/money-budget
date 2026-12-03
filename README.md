@@ -24,7 +24,7 @@ semanal** en iCloud.
 1. **Ajustes → Hacer copia ahora.**
 2. En el menú que aparece, elige **«Guardar en Archivos» → iCloud Drive** (por ejemplo, en una
    carpeta "Money Budget").
-3. Si llevas 7 días sin copia, la pantalla de inicio te lo recuerda.
+3. En **Ajustes** verás cuándo hiciste la última copia (en la pantalla de inicio no sale ningún aviso).
 
 **Restaurar** (por ejemplo, en un iPhone nuevo): instala la app, ve a **Ajustes → Restaurar
 desde una copia** y elige el archivo más reciente de iCloud Drive. Ojo: sustituye todo lo que
@@ -79,7 +79,9 @@ Stack: Vite + React + TypeScript + Tailwind, `vite-plugin-pwa` (service worker) 
 | `src/db/resumen.ts` | Cálculo de ingresos, gastos, saldo y disponible |
 | `src/db/copia.ts` | Exportar e importar la copia de seguridad (.json) |
 | `src/db/fijos.ts` | Gastos fijos: se apuntan al abrir la app, sin duplicar (tabla `generados`) |
-| `src/screens/` | Pantallas: Inicio, Movimientos, Categorías, Ajustes |
+| `src/screens/` | Pantallas: Inicio, Movimientos, Análisis (`Categorias.tsx` + `Evolucion.tsx`), Huchas, Ajustes |
+| `src/lib/estadisticas.ts` | Totales por mes, medias de meses cerrados, totales por categoría |
+| `src/components/GraficoColumnas.tsx` | Gráfico de columnas por mes (SVG, sin librerías) |
 | `src/components/GastosFijos.tsx` | Lista y editor de gastos fijos |
 | `src/components/EditorCategorias.tsx` | Crear, renombrar, ordenar y borrar categorías |
 | `src/components/HojaSueldo.tsx` | Pasar dinero de DOME a Personal |
@@ -107,7 +109,11 @@ Stack: Vite + React + TypeScript + Tailwind, `vite-plugin-pwa` (service worker) 
   ingreso "Inversiones" (o la pérdida como gasto "Pérdidas inversión") en la cuenta del activo;
   si esa categoría no existe (DOME no la trae), se crea sola. El disponible sube en
   lo recibido. Borrar ese ingreso/gasto desde Movimientos borra también la venta.
-- El **saldo inicial** suma al saldo pero no cuenta como ingreso del mes.
+- El **saldo inicial** suma al saldo pero no cuenta como ingreso del mes (ni en las estadísticas).
+- **Estadísticas**: la media al mes solo usa meses **cerrados** (el mes en curso está a medias). En
+  "Juntas" no cuenta el sueldo DOME → Personal. El gráfico empieza en el primer mes con datos.
+  Colores del gráfico: ingresos `#2fb5a0` y gastos `#f0624d` (comprobados para daltonismo; el
+  verde y rojo de la app se confunden con deuteranopia).
 - En el total conjunto, el **salario del estudio** (transferencia) no cuenta doble.
 - **Sueldo** = dos movimientos con la misma `transferencia` (gasto "Sueldo" en DOME e ingreso
   "Salario" en Personal). Se editan y se borran juntos. Esas dos categorías no se pueden borrar.
@@ -144,4 +150,6 @@ Stack: Vite + React + TypeScript + Tailwind, `vite-plugin-pwa` (service worker) 
 - [x] Fase 3: pestaña Huchas con hucha de Hacienda (apartar y pagos IVA/IRPF/Otro con
       resumen por año), objetivos de ahorro (aportar y sacar) e inversiones (aportar, vender
       con ganancia o pérdida y "ya invertido antes de empezar"). Aviso de copia solo en Ajustes.
-- [ ] Fase 4: estadísticas y pulido.
+- [x] Fase 4: pestaña **Análisis** con «Por categoría» y «Evolución» (ingresos y gastos por mes
+      de cada cuenta o juntas, medias, total del año y tabla mes a mes) y gráfico de 6 meses en el
+      detalle de cada categoría. Objetivos e inversiones por cuenta (Personal o DOME).

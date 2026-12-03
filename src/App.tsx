@@ -25,7 +25,7 @@ type Hoja =
 const PESTANAS: { id: Pestana; nombre: string; Icono: typeof House }[] = [
   { id: 'inicio', nombre: 'Inicio', Icono: House },
   { id: 'movimientos', nombre: 'Movimientos', Icono: List },
-  { id: 'categorias', nombre: 'Categorías', Icono: ChartPie },
+  { id: 'categorias', nombre: 'Análisis', Icono: ChartPie },
   { id: 'huchas', nombre: 'Huchas', Icono: PiggyBank },
   { id: 'ajustes', nombre: 'Ajustes', Icono: Settings },
 ]

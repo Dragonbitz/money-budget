@@ -8,7 +8,11 @@ import { IconoCategoria } from '../lib/icons'
 import { SelectorMes } from '../components/SelectorMes'
 import { FilaMovimiento } from '../components/FilaMovimiento'
 import { Pantalla, Segmentos } from '../components/Pantalla'
+import { Titulo } from '../components/Selectores'
 import { EditorCategorias } from '../components/EditorCategorias'
+import { GraficoColumnas } from '../components/GraficoColumnas'
+import { mediaMesesCerrados, mesesHasta, totalCategoriaPorMes } from '../lib/estadisticas'
+import { Evolucion } from './Evolucion'
 
 interface Props {
   mes: string
@@ -25,11 +29,14 @@ interface Fila {
   n: number
 }
 
-/** En qué se va (o de dónde viene) el dinero del mes, por categoría. */
+/** Pestaña Análisis: en qué se va el dinero del mes (por categoría) y cómo van los meses (evolución). */
 export function Categorias({ mes, setMes, cuentas, categorias, movimientos, onEditar }: Props) {
+  const [vista, setVista] = useState<'categorias' | 'evolucion'>('categorias')
   const [cuenta, setCuenta] = useState<CuentaId>('personal')
   const [tipo, setTipo] = useState<Tipo>('gasto')
   const [abierta, setAbierta] = useState<Categoria | null>(null)
+  // Mes en el que se abrió el detalle: el gráfico se queda quieto aunque toques otro mes
+  const [ancla, setAncla] = useState(mes)
   const [editar, setEditar] = useState(false)
 
   const delMes = movimientos.filter((m) => !m.inicial && m.cuenta === cuenta && m.tipo === tipo && mesDe(m.fecha) === mes)
@@ -45,12 +52,35 @@ export function Categorias({ mes, setMes, cuentas, categorias, movimientos, onEd
   const maximo = filas[0]?.total ?? 0
   const esGasto = tipo === 'gasto'
 
+  // Detalle de una categoría: sus últimos 6 meses hasta el mes elegido
+  const meses6 = mesesHasta(ancla, 6)
+  const serieCat = abierta ? totalCategoriaPorMes(movimientos, abierta.id, meses6) : []
+  const mediaCat = abierta ? mediaMesesCerrados(serieCat, meses6) : undefined
+
+  const cabecera = (
+    <>
+      <div className="flex items-center justify-between pt-2">
+        <h1 className="font-display text-[24px] font-bold">Análisis</h1>
+        {vista === 'categorias' && <SelectorMes mes={mes} onChange={setMes} />}
+      </div>
+      <Segmentos valor={vista} opciones={[{ id: 'categorias', nombre: 'Por categoría' }, { id: 'evolucion', nombre: 'Evolución' }]} onChange={setVista} className="mt-3" />
+    </>
+  )
+
+  if (vista === 'evolucion') {
+    return (
+      <div className="px-4">
+        {cabecera}
+        <Evolucion cuentas={cuentas} movimientos={movimientos}
+          onVerMes={(m, a) => { setMes(m); if (a !== 'todas') setCuenta(a); setTipo('gasto'); setVista('categorias') }} />
+      </div>
+    )
+  }
+
   return (
     <div className="px-4">
-      <div className="flex items-center justify-between pt-2">
-        <h1 className="font-display text-[24px] font-bold">Categorías</h1>
-        <SelectorMes mes={mes} onChange={setMes} />
-      </div>
+      {cabecera}
+      <div className="mt-5 h-px bg-white/5" />
 
       <Segmentos valor={cuenta} opciones={cuentas.map((c) => ({ id: c.id, nombre: c.nombre }))} onChange={setCuenta} className="mt-3" />
       <Segmentos valor={tipo} opciones={[{ id: 'gasto', nombre: 'Gastos' }, { id: 'ingreso', nombre: 'Ingresos' }]} onChange={setTipo} className="mt-2" />
@@ -77,7 +107,7 @@ export function Categorias({ mes, setMes, cuentas, categorias, movimientos, onEd
           {filas.map((f) => {
             const pct = Math.round((f.total / total) * 100)
             return (
-              <button key={f.cat.id} type="button" onClick={() => setAbierta(f.cat)} className="pulsable flex w-full items-center gap-3 px-4 py-3 text-left active:bg-elevado">
+              <button key={f.cat.id} type="button" onClick={() => { setAncla(mes); setAbierta(f.cat) }} className="pulsable flex w-full items-center gap-3 px-4 py-3 text-left active:bg-elevado">
                 <IconoCategoria icono={f.cat.icono} color={f.cat.color} />
                 <span className="min-w-0 flex-1">
                   <span className="flex items-baseline justify-between gap-2">
@@ -107,12 +137,30 @@ export function Categorias({ mes, setMes, cuentas, categorias, movimientos, onEd
 
       {abierta && (
         <Pantalla titulo={abierta.nombre} onCerrar={() => setAbierta(null)}>
-          <p className="mt-2 text-center text-[13px] text-suave">{nombreMes(mes)} · {cuentas.find((c) => c.id === cuenta)?.nombre}</p>
-          <div className="mt-3 overflow-hidden rounded-3xl bg-tarjeta">
-            {ordenarMovimientos(delMes.filter((m) => m.categoria === abierta.id)).map((m) => (
-              <FilaMovimiento key={m.id} m={m} cat={abierta} conFecha onClick={() => onEditar(m)} />
-            ))}
-          </div>
+          <p className="mt-2 text-center text-[13px] text-suave">{cuentas.find((c) => c.id === cuenta)?.nombre}</p>
+          <section className="mt-3 rounded-3xl bg-tarjeta p-5">
+            <p className="text-[13px] text-suave">Últimos 6 meses · toca un mes para ver sus movimientos</p>
+            <div className="mt-3">
+              <GraficoColumnas meses={meses6} series={[{ nombre: abierta.nombre, color: abierta.color, valores: serieCat }]} sel={meses6.indexOf(mes)}
+                onSel={(i) => setMes(meses6[i])} alto={140} />
+            </div>
+            {mediaCat && (
+              <p className="num mt-2 text-[13px] text-suave">
+                Media al mes: <b className="text-texto">{eur(mediaCat.media)}</b>
+                <span> · {mediaCat.meses === 1 ? '1 mes cerrado' : `${mediaCat.meses} meses cerrados`}</span>
+              </p>
+            )}
+          </section>
+          <Titulo>{nombreMes(mes)} · {eur(serieCat[meses6.indexOf(mes)] ?? 0)}</Titulo>
+          {delMes.some((m) => m.categoria === abierta.id) ? (
+            <div className="overflow-hidden rounded-3xl bg-tarjeta">
+              {ordenarMovimientos(delMes.filter((m) => m.categoria === abierta.id)).map((m) => (
+                <FilaMovimiento key={m.id} m={m} cat={abierta} conFecha onClick={() => onEditar(m)} />
+              ))}
+            </div>
+          ) : (
+            <p className="rounded-3xl bg-tarjeta p-5 text-center text-[14px] text-suave">Sin movimientos este mes.</p>
+          )}
         </Pantalla>
       )}
 
