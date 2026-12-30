@@ -118,7 +118,9 @@ Stack: Vite + React + TypeScript + Tailwind, `vite-plugin-pwa` (service worker) 
   "Juntas" no cuenta el sueldo DOME → Personal. El gráfico empieza en el primer mes con datos.
   Colores del gráfico: ingresos `#2fb5a0` y gastos `#f0624d` (comprobados para daltonismo; el
   verde y rojo de la app se confunden con deuteranopia).
-- En el total conjunto, el **salario del estudio** (transferencia) no cuenta doble.
+- En el total conjunto (Inicio, Movimientos → Todas, Análisis → Juntas), el **sueldo DOME → Personal**
+  no cuenta ni como ingreso ni como gasto: es dinero cambiando de bolsillo. En cada cuenta por
+  separado sí cuenta.
 - **Sueldo** = dos movimientos con la misma `transferencia` (gasto "Sueldo" en DOME e ingreso
   "Salario" en Personal). Se editan y se borran juntos. Esas dos categorías no se pueden borrar.
 - **Gastos fijos**: cada regla + mes se apunta una sola vez (tabla `generados`). Si borras un

@@ -23,8 +23,12 @@ export function Movimientos({ mes, setMes, cuentas, categorias, movimientos, onE
   const lista = ordenarMovimientos(
     movimientos.filter((m) => mesDe(m.fecha) === mes && (filtro === 'todas' || m.cuenta === filtro)),
   )
-  const ingresos = lista.filter((m) => m.tipo === 'ingreso' && !m.inicial).reduce((s, m) => s + m.importe, 0)
-  const gastos = lista.filter((m) => m.tipo === 'gasto').reduce((s, m) => s + m.importe, 0)
+  // Con "Todas", el sueldo DOME → Personal no cuenta: es tu dinero cambiando de bolsillo,
+  // no algo ganado ni gastado (igual que en Inicio y en Análisis → Juntas).
+  // En Personal o DOME sí cuenta: para cada cuenta por separado es un ingreso o un gasto real.
+  const cuenta = (m: Movimiento) => !m.inicial && !(filtro === 'todas' && m.transferencia)
+  const ingresos = lista.filter((m) => m.tipo === 'ingreso' && cuenta(m)).reduce((s, m) => s + m.importe, 0)
+  const gastos = lista.filter((m) => m.tipo === 'gasto' && cuenta(m)).reduce((s, m) => s + m.importe, 0)
 
   // Agrupar por día
   const dias: [string, Movimiento[]][] = []
@@ -64,6 +68,9 @@ export function Movimientos({ mes, setMes, cuentas, categorias, movimientos, onE
           <span className="num block text-[19px] font-semibold text-gasto">{eur(gastos)}</span>
         </div>
       </div>
+      {filtro === 'todas' && lista.some((m) => m.transferencia) && (
+        <p className="mt-2 px-1 text-[12px] text-suave">Sin contar el sueldo DOME → Personal (no es dinero ganado ni gastado).</p>
+      )}
 
       {dias.length === 0 ? (
         <p className="mt-6 rounded-3xl bg-tarjeta p-6 text-center text-[15px] text-suave">No hay movimientos este mes.</p>
